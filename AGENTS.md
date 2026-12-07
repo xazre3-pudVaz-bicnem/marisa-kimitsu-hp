@@ -14,7 +14,8 @@ This version has breaking changes — APIs, conventions, and file structure may 
   max_tokens で切れたら 8 件で1回だけ頼み直す）。呼び出しは必ず `lib/autopost/claude.ts` を通す（stop_reason は end_turn だけが完成・max_tokens／refusal は失敗・
   text のブロックだけを読む・持ち時間で打ち切る）。temperature・top_p・top_k・budget_tokens・prefill は送らない。Haiku 5.5 に fallbacks を送らない。
   安全網：新しいモデルが 400 invalid_request_error／404 not_found_error なら、その手順だけ前の `claude-sonnet-4-6`・前の形で1回やり直し、記録に `modelFallback`。
-  費用の目安（記事1本 約 $0.035〜0.04・題材の補充 1 回 1〜3 セント）は README.md の「モデルと費用」
+  費用の目安（記事1本 約 $0.035〜0.04・題材の補充 1 回 約 $0.016＝実測）は README.md の「モデルと費用」。
+  題材の補充のあとは足された題名を読み、固定ページの中の FAQ（/first・/faq・/guide/…）と同じ疑問や季節が合わないものは `RETIRED_AUTO_TOPICS` へ
 - 題材は尽きない（2026-12-07 夕から）：手の題材 `TOPICS` を先に、使い切ったら自動の題材（Blob の `blog/state/topics-auto.json`）を古い順に。
   補充は毎朝 8:10 の `?slot=topics`（使っていない題材が 30 本未満のときだけ Claude に候補を作らせ、`lib/autopost/topics.ts` の検査に通ったものを足す）。
   検査（禁止の言葉・事実に無い数字・factsUsed・固定ページの検索語・題名の似かた Dice 0.50 など）をゆるめない。足すだけで消さない（鍵 `blog/locks/topics.json`）

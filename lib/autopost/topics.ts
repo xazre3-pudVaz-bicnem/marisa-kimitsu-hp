@@ -310,6 +310,15 @@ export const RETIRED_AUTO_TOPICS: Record<string, string> = {
   '60min-vs-90min-session-decision-guide': '/guide/course-selection・手の題材 momihogushi-time-selection（時間の選び方）と同じ疑問',
   'sodegaura-kisarazu-weekend-salon-tips': '/area/sodegaura・/area/kisarazu・/scene/holiday と同じ疑問',
   'same-day-visit-flow-when-you-need-it': '/scene/same-day（当日予約）と同じ疑問（1回目の same-day-booking-flow-tips も外した）',
+  // 4回目（2026-12-07 夜・Haiku 5.5 の1回目・16 件すべて機械の検査を通過）のうち、固定ページの中の質問（/first・/faq・
+  // /guide/after-care。題名ではなく本文の FAQ なので機械の検査では見えない）と同じ疑問の 5 件と、季節が合わない 2 件
+  'first-visit-clothing-and-belongings': '/first（何を着て行けばいいですか・来店のポイント・持ち物）・/faq（どんな服装で来ればいいですか）と同じ疑問',
+  'talk-during-session-etiquette': '/first・/faq（施術中に話しかけてもいいですか？会話はしなくても大丈夫ですか？）と同じ疑問',
+  'dozing-during-session-first-time': '/faq（施術中に眠ってしまっても大丈夫ですか？）・/first（眠ってしまっても問題ありません）と同じ疑問',
+  'bathing-timing-around-visit': '/guide/after-care（施術後のお風呂・入浴のタイミングと注意点）と同じ疑問',
+  'after-head-care-day-plan': '/guide/after-care（施術後の過ごし方）をヘッドケアに言い換えただけ',
+  'rainy-season-body-heaviness': '季節が合わない（12/7 に作り、古い順では 1 月中旬に使う。梅雨の話題）',
+  'summer-outdoor-neck-shoulder': '季節が合わない（12/7 に作り、古い順では 1 月中旬に使う。夏の日差しの話題）',
 }
 const RETIRED_SLUGS = new Set(Object.keys(RETIRED_AUTO_TOPICS))
 export const isRetiredTopic = (slug: string) => RETIRED_SLUGS.has(slug)
