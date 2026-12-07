@@ -8,7 +8,13 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 2026-12-07 から Vercel Cron（`vercel.json` の `crons` → `app/api/cron/daily-post/route.ts`）が記事を書いて Vercel Blob に保存し、
 サイトは content/blog と Blob の記事を合わせて読む（`lib/blog.ts`）。GitHub Actions（`.github/workflows/daily-blog.yml`）は定時の実行を外した（入力 `legacy=yes` のときだけ動く）。
-- 処理（題材・プロンプト・モデル `claude-sonnet-4-6`・記事の形）は `lib/autopost/generate.ts`。Cron と旧スクリプト（`scripts/generate-daily-post.ts`）で共通
+- 処理（題材・プロンプト・記事の形）は `lib/autopost/generate.ts`。Cron と旧スクリプト（`scripts/generate-daily-post.ts`）で共通
+- モデル（2026-12-07 夜から。依頼者の指示「他にも費用が無駄にかさんでるサイトは安く抑えれるようにして　なるべくクオリティを落とさずに」）：記事 `claude-sonnet-5-5`（考えずに書く `thinking: between_tools`・effort high・
+  max_tokens 16000・ストリーミングなし。プロンプトは前のまま）、題材の候補 `claude-haiku-5-5`（adaptive thinking・effort high・max_tokens 64000・ストリーミング。
+  max_tokens で切れたら 8 件で1回だけ頼み直す）。呼び出しは必ず `lib/autopost/claude.ts` を通す（stop_reason は end_turn だけが完成・max_tokens／refusal は失敗・
+  text のブロックだけを読む・持ち時間で打ち切る）。temperature・top_p・top_k・budget_tokens・prefill は送らない。Haiku 5.5 に fallbacks を送らない。
+  安全網：新しいモデルが 400 invalid_request_error／404 not_found_error なら、その手順だけ前の `claude-sonnet-4-6`・前の形で1回やり直し、記録に `modelFallback`。
+  費用の目安（記事1本 約 $0.035〜0.04・題材の補充 1 回 1〜3 セント）は README.md の「モデルと費用」
 - 題材は尽きない（2026-12-07 夕から）：手の題材 `TOPICS` を先に、使い切ったら自動の題材（Blob の `blog/state/topics-auto.json`）を古い順に。
   補充は毎朝 8:10 の `?slot=topics`（使っていない題材が 30 本未満のときだけ Claude に候補を作らせ、`lib/autopost/topics.ts` の検査に通ったものを足す）。
   検査（禁止の言葉・事実に無い数字・factsUsed・固定ページの検索語・題名の似かた Dice 0.50 など）をゆるめない。足すだけで消さない（鍵 `blog/locks/topics.json`）

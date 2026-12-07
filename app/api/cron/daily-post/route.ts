@@ -2,15 +2,18 @@ import { timingSafeEqual } from 'node:crypto'
 import Anthropic from '@anthropic-ai/sdk'
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { BLOB_TAG, isBlobConfigured, runPath, vercelBlobOps } from '@/lib/autopost/blob'
-import { MODEL, runDailyPost, todayStr, type RunResult } from '@/lib/autopost/generate'
+import { runDailyPost, todayStr, type RunResult } from '@/lib/autopost/generate'
 import { BlobStore } from '@/lib/autopost/store'
-import { AutoTopicStore, failedTopicsToday, recordTopicsRun } from '@/lib/autopost/topics'
+import { AutoTopicStore, TOPIC_MODEL, TOPIC_RUN_BUDGET_MS, failedTopicsToday, recordTopicsRun } from '@/lib/autopost/topics'
 import { verifyPublishedPage, type PageCheck } from '@/lib/autopost/verify'
 
 /**
  * 毎日1本のブログの自動投稿（Vercel Cron：vercel.json の crons）。**2026-12-07 から本番**
  * （GitHub のアカウントの制限で Actions と Vercel への push の通知が止まったため、Vercel の中で完結させる。依頼者の方針）。
- * 中身はもとの GitHub Actions（scripts/generate-daily-post.ts）と同じ：題材を選ぶ → Claude（claude-sonnet-4-6）で書く → 保存。
+ * 中身はもとの GitHub Actions（scripts/generate-daily-post.ts）と同じ：題材を選ぶ → Claude で書く → 保存。
+ * モデル（2026-12-07 夜から。依頼者の指示「他にも費用が無駄にかさんでるサイトは安く抑えれるようにして　なるべくクオリティを落とさずに」）：記事は claude-sonnet-5-5（前は claude-sonnet-4-6）、
+ * 題材の候補は claude-haiku-5-5（前は claude-sonnet-4-6）。呼び出しは lib/autopost/claude.ts を通す（新しいモデルが 400／404 で断ったら、
+ * その手順だけ前のモデル・前の形で1回やり直し、記録に modelFallback を残す）。
  * 保存先が content/blog（Git）から Vercel Blob に変わった（lib/autopost/）。サイトは両方を読む（lib/blog.ts）。
  *
  *   毎日 10:30（日本時間）GET /api/cron/daily-post             … その日の記事が無ければ書く → Vercel Blob に保存 → サイトを描き直す（ISR）
@@ -83,6 +86,7 @@ export async function GET(req: Request) {
   const slot = slotParam === 'backup' ? 'backup' : slotParam === 'topics' ? 'topics' : 'main'
   const dryRun = url.searchParams.get('dry') === '1'
   // 1回の呼び出しは 4 分で打ち切り、SDK の再試行は2回まで（合わせて関数の上限 800 秒に収める）。
+  // この 4 分は応答の頭までしか効かない（題材のストリーミングの本文には効かない）→ 実行の持ち時間の残りでも打ち切る（lib/autopost/claude.ts）。
   // キーが無ければ runDailyPost が失敗として返す。題材を作るのも、記事を書くのと同じ client
   const client = process.env.ANTHROPIC_API_KEY ? new Anthropic({ timeout: 240_000, maxRetries: 2 }) : undefined
 
@@ -132,7 +136,8 @@ export async function GET(req: Request) {
 
 /**
  * 題材の補充（Cron：毎朝 8:10・/api/cron/daily-post?slot=topics）。使っていない題材が 30 本より少なければ補充する
- * （API は 2 回まで）。記録は Blob の blog/runs/<日付>/<時刻>-topics-<added|skipped|failed>.json（lib/autopost/topics.ts が書く）
+ * （API は 2 回まで。応答が max_tokens で切れた回は半分の件数で1回だけ頼み直す）。持ち時間は 600 秒（TOPIC_RUN_BUDGET_MS）。
+ * 記録は Blob の blog/runs/<日付>/<時刻>-topics-<added|skipped|failed>.json（lib/autopost/topics.ts が書く）
  */
 async function topicsSlot(client: Anthropic | undefined) {
   if (!isBlobConfigured()) {
@@ -146,14 +151,14 @@ async function topicsSlot(client: Anthropic | undefined) {
   try {
     const posts = await new BlobStore(ops).listExistingPosts()
     const avoid = await failedTopicsToday(ops, todayStr()).catch(() => [])
-    const outcome = await new AutoTopicStore(ops, { client }).ensure({ posts, avoid, trigger: 'cron' })
+    const outcome = await new AutoTopicStore(ops, { client }).ensure({ posts, avoid, trigger: 'cron', timeoutMs: TOPIC_RUN_BUDGET_MS - (Date.now() - t0) })
     console.log(JSON.stringify({ evt: 'blog.topics', ...outcome, ms: Date.now() - t0 }))
     return Response.json({ ok: outcome.status !== 'failed', slot: 'topics', ...outcome }, { status: outcome.status === 'failed' ? 500 : 200 })
   } catch (err) {
     // 記事の一覧が読めないなど（ensure の中の失敗は ensure が記録する）
     const reason = (err instanceof Error ? err.message : String(err)).slice(0, 500)
     console.error(JSON.stringify({ evt: 'blog.topics', status: 'failed', reason }))
-    await recordTopicsRun(ops, 'failed', { trigger: 'cron', status: 'failed', reason, model: MODEL, seconds: (Date.now() - t0) / 1000 })
+    await recordTopicsRun(ops, 'failed', { trigger: 'cron', status: 'failed', reason, model: TOPIC_MODEL, seconds: (Date.now() - t0) / 1000 })
     return Response.json({ ok: false, slot: 'topics', status: 'failed', reason }, { status: 500 })
   }
 }

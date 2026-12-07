@@ -3,9 +3,9 @@ import Anthropic from '@anthropic-ai/sdk'
 import { CATEGORY_NAMES } from '@/lib/blog'
 import { NAV_ITEMS } from '@/lib/constants'
 import { LOCKS_PREFIX, RUNS_PREFIX, parseRunPath, runPath, type BlobOps } from './blob'
+import { ClaudeStopError, callClaude, sumCost, type ClaudeCallLog, type ModelFallback } from './claude'
 import { SITE_PAGES } from './site-pages'
 import {
-  MODEL,
   SITE,
   TOPICS,
   TOPIC_THRESHOLD,
@@ -21,7 +21,7 @@ import {
  * 題材を自動で作る（2026-12-07 夕から。依頼者の指示「補充しなくても全てのページ完全自動で投稿されるようにして」）。
  *
  * 手で選んだ題材（lib/autopost/generate.ts の TOPICS・32 本）はこの日までに使い切っていた。人が題材を足さなくても毎日書けるように、
- * 記事を書くのと同じ Claude（claude-sonnet-4-6）に題材の候補を 16 件出させ、機械の検査に通ったものだけを
+ * Claude（2026-12-07 夜までは記事と同じ claude-sonnet-4-6、いまは下の TOPIC_MODEL）に題材の候補を 16 件出させ、機械の検査に通ったものだけを
  * Vercel Blob の blog/state/topics-auto.json に足す（足すだけで消さない。書き込みは鍵 blog/locks/topics.json を持っている間だけ）。
  *   - いつ：毎朝 8:10（日本時間）の Cron（/api/cron/daily-post?slot=topics）。使っていない題材が 30 本より少なければ補充（API は 2 回まで）、
  *     30 本以上なら API を呼ばずに見送り。記事を書く回で題材が1本も無ければ、その場で1回だけ補充する
@@ -39,6 +39,13 @@ import {
  *   - 1回目（2026-12-07 18:26・31 件）を人が読み、固定ページなどと同じ疑問の 15 件を RETIRED_AUTO_TOPICS で外した（ファイルには残す）
  *   - 2回目（18:41）は 32 件中 31 件が「事実に無い factsUsed」で落ちた：題材の slug・ページの URL を factsUsed に書いていた
  *     （その多くは元にしたページ・題材と同じ疑問だった）→ factsUsed の書き方をプロンプトで明示し、まだ無い切り口の例を足した
+ *
+ * 2026-12-07 夜（依頼者の指示「他にも費用が無駄にかさんでるサイトは安く抑えれるようにして　なるべくクオリティを落とさずに」）：
+ *   - 候補を出すモデルを Sonnet 4.6 → Haiku 5.5 に（料金は入力 $3→$0.10・出力 $15→$0.50 / 100 万トークン）。その代わり考えてから答える
+ *     （adaptive thinking・effort high）。考える分の出力が増えるので max_tokens 64000・ストリーミング。プロンプト・検査・件数（16 件・
+ *     API は 2 回まで）は変えていない。応答が max_tokens で切れたら、半分の 8 件で1回だけ頼み直す
+ *   - 呼び出しは lib/autopost/claude.ts を通す（Haiku 5.5 が 400／404 で断ったら、その回だけ前の Sonnet 4.6・前の形でやり直し、
+ *     modelFallback を記録に残す）。時間：Cron の回は 600 秒、記事の回の中の補充は最大 300 秒（記事を書く時間を残す）で打ち切る
  */
 
 export const TOPICS_STATE_PATH = 'blog/state/topics-auto.json'
@@ -47,10 +54,21 @@ export const TOPICS_LOCK_PATH = `${LOCKS_PREFIX}topics.json`
 export const TOPICS_LOCK_STALE_MS = 15 * 60 * 1000
 /** 1回に頼む候補の数（12〜20 の間） */
 export const CANDIDATES_PER_CALL = 16
-/** 題材の応答の上限（16 件の JSON は 3,000〜5,000 トークンほど。ストリーミングなしで送れる範囲） */
-export const TOPIC_MAX_TOKENS = 8000
+/** 題材の候補を出すモデル（2026-12-07 夜から。前は記事と同じ claude-sonnet-4-6） */
+export const TOPIC_MODEL = 'claude-haiku-5-5'
+/** 考える量（Haiku 5.5 の既定は medium。依頼者の「考える量を増やす」に合わせて high） */
+export const TOPIC_EFFORT = 'high'
+/** 題材の応答の上限（考える分を含む。ほかのサイトで Haiku 5.5・effort high・19 件の1回が 63,649 トークンを使った → 64000・ストリーミング。切れたら半分で頼み直す） */
+export const TOPIC_MAX_TOKENS = 64000
+/** 安全網で戻す前のモデルと上限（2026-12-07 夜までの依頼の形そのまま：ストリーミングなし・thinking も effort も付けない） */
+export const PREVIOUS_TOPIC_MODEL = 'claude-sonnet-4-6'
+export const PREVIOUS_TOPIC_MAX_TOKENS = 8000
 /** Cron（slot=topics）での API の呼び出しの上限 */
 export const MAX_TOPIC_CALLS = 2
+/** Cron（slot=topics）の回の持ち時間（関数の上限 maxDuration 800 秒より短く） */
+export const TOPIC_RUN_BUDGET_MS = 600_000
+/** 残り時間がこれより短ければ、新しい呼び出しを始めない（Haiku 5.5・effort high の1回は 1〜3 分ほど） */
+export const MIN_TOPIC_CALL_MS = 90_000
 
 /** 題材が頼ってよい事実（書き手のプロンプトが使っているものだけ。新しい事実は足さない） */
 export const FACTS: { id: string; text: string }[] = [
@@ -421,6 +439,34 @@ ${FIXED_PAGES.map((p) => `- ${p.label}（${p.href}）`).join('\n')}`
   return { system, user }
 }
 
+/**
+ * 題材の依頼（API に送る中身）。
+ *   body：Haiku 5.5・考えてから答える（adaptive thinking・effort high）・max_tokens 64000・構造化出力（JSON スキーマ）。ストリーミングで送る。
+ *         temperature などは送らない（Haiku 5.5 では 400）。fallbacks も送らない（Haiku 5.5 には無い）
+ *   previous：安全網で戻す前の形（2026-12-07 夜までの依頼そのまま：Sonnet 4.6・max_tokens 8000・構造化出力だけ・ストリーミングなし）
+ */
+export function topicRequests(prompt: { system: string; user: string }) {
+  const messages = [{ role: 'user' as const, content: prompt.user }]
+  const format = { type: 'json_schema', schema: TOPIC_SCHEMA }
+  return {
+    body: {
+      model: TOPIC_MODEL,
+      max_tokens: TOPIC_MAX_TOKENS,
+      system: prompt.system,
+      messages,
+      thinking: { type: 'adaptive' },
+      output_config: { effort: TOPIC_EFFORT, format },
+    },
+    previous: {
+      model: PREVIOUS_TOPIC_MODEL,
+      max_tokens: PREVIOUS_TOPIC_MAX_TOKENS,
+      system: prompt.system,
+      messages,
+      output_config: { format },
+    },
+  }
+}
+
 /** JSON を読む（構造化出力で JSON だけが返る想定。念のため前後の文やコードの囲みを外す） */
 function parseTopicsJson(text: string): unknown[] {
   const s = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '')
@@ -432,9 +478,17 @@ function parseTopicsJson(text: string): unknown[] {
   return j.topics
 }
 
-/** Sonnet 4.6 の料金（入力 $3・出力 $15 / 100 万トークン）での目安 */
-const costUsd = (u: { input_tokens: number; output_tokens: number }[]) =>
-  Number(u.reduce((s, x) => s + (x.input_tokens * 3 + x.output_tokens * 15) / 1e6, 0).toFixed(4))
+/** 記録に残すトークン（呼び出しごと。モデル・手順・stop_reason つき）。費用はモデルごとの料金で（lib/autopost/claude.ts） */
+const usageRows = (calls: ClaudeCallLog[]) =>
+  calls.map((c) => ({
+    step: c.step,
+    model: c.model,
+    stopReason: c.stopReason,
+    ...(c.category !== undefined ? { category: c.category } : {}),
+    ...c.usage,
+    costUsd: c.costUsd,
+    ms: c.ms,
+  }))
 
 const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err)).slice(0, 500)
 
@@ -528,25 +582,41 @@ export class AutoTopicStore implements TopicSource {
     await recordTopicsRun(this.ops, status, body, this.now())
   }
 
-  /** Claude に候補を出させる（記事を書くのと同じモデル・同じ client） */
-  private async ask(posts: PostMeta[], all: AutoTopic[], avoid: string[]) {
+  /**
+   * Claude に候補を出させる（記事と同じ client。モデルは TOPIC_MODEL）。
+   * 応答が max_tokens で切れたら、時間が残っていれば半分の件数で1回だけ頼み直す。
+   * 呼び出しごとの記録は log に、安全網が働いたら fallbacks に足す
+   */
+  private async ask(
+    posts: PostMeta[],
+    all: AutoTopic[],
+    avoid: string[],
+    run: { deadlineMs: number; log: ClaudeCallLog[]; fallbacks: ModelFallback[] },
+  ) {
     const client = this.opts.client ?? new Anthropic()
     const auto = all.filter((t) => !isRetiredTopic(t.slug))
     const retired = all.filter((t) => isRetiredTopic(t.slug)).map((t) => ({ title: t.title, slug: t.slug, reason: RETIRED_AUTO_TOPICS[t.slug] }))
-    const { system, user } = buildTopicPrompt({ posts, auto, avoid, retired, today: todayStr(), n: CANDIDATES_PER_CALL })
-    const message = await client.messages.create({
-      model: MODEL,
-      max_tokens: TOPIC_MAX_TOKENS,
-      system,
-      messages: [{ role: 'user', content: user }],
-      output_config: { format: { type: 'json_schema', schema: TOPIC_SCHEMA } },
-    })
-    if (message.stop_reason === 'max_tokens') throw new Error('題材の応答が max_tokens で途中で切れました')
-    if (message.stop_reason === 'refusal') throw new Error('題材の依頼が断られました（refusal）')
-    const text = message.content.map((b) => (b.type === 'text' ? b.text : '')).join('')
-    return {
-      candidates: parseTopicsJson(text),
-      usage: { input_tokens: message.usage.input_tokens, output_tokens: message.usage.output_tokens },
+    const once = async (n: number) => {
+      const { body, previous } = topicRequests(buildTopicPrompt({ posts, auto, avoid, retired, today: todayStr(), n }))
+      const r = await callClaude(client, {
+        step: n === CANDIDATES_PER_CALL ? 'topics' : 'topics-half',
+        body,
+        stream: true,
+        previous,
+        deadlineMs: run.deadlineMs,
+        onCall: (c) => run.log.push(c),
+        onFallback: (f) => run.fallbacks.push(f),
+      })
+      return parseTopicsJson(r.text)
+    }
+    try {
+      return await once(CANDIDATES_PER_CALL)
+    } catch (err) {
+      // 応答が max_tokens で切れた（考える分が長すぎた）→ 半分の件数で1回だけ頼み直す（時間が残っていれば）
+      if (!(err instanceof ClaudeStopError && err.stopReason === 'max_tokens')) throw err
+      if (run.deadlineMs - Date.now() < MIN_TOPIC_CALL_MS) throw err
+      console.warn(`[blog] 題材の応答が max_tokens で切れたので、${Math.floor(CANDIDATES_PER_CALL / 2)} 件で頼み直します`)
+      return await once(Math.floor(CANDIDATES_PER_CALL / 2))
     }
   }
 
@@ -554,7 +624,7 @@ export class AutoTopicStore implements TopicSource {
    * Cron（slot=topics）：使っていない題材が threshold 本より少なければ補充する（API は maxCalls 回まで）。
    * threshold 本以上なら API を呼ばずに見送る（記録は skipped）
    */
-  async ensure(input: { posts: PostMeta[]; avoid: string[]; threshold?: number; maxCalls?: number; trigger?: string }) {
+  async ensure(input: { posts: PostMeta[]; avoid: string[]; threshold?: number; maxCalls?: number; trigger?: string; timeoutMs?: number }) {
     const threshold = input.threshold ?? TOPIC_THRESHOLD
     const t0 = Date.now()
     let unused: number
@@ -575,7 +645,7 @@ export class AutoTopicStore implements TopicSource {
         calls: 0,
         titles: [],
       }
-      await this.record('failed', { trigger: input.trigger ?? 'cron', ...outcome, model: MODEL, seconds: (Date.now() - t0) / 1000 })
+      await this.record('failed', { trigger: input.trigger ?? 'cron', ...outcome, model: TOPIC_MODEL, seconds: (Date.now() - t0) / 1000 })
       return outcome
     }
     if (unused >= threshold) {
@@ -589,7 +659,7 @@ export class AutoTopicStore implements TopicSource {
         calls: 0,
         titles: [],
       }
-      await this.record('skipped', { trigger: input.trigger ?? 'cron', ...outcome, threshold, model: MODEL, seconds: (Date.now() - t0) / 1000 })
+      await this.record('skipped', { trigger: input.trigger ?? 'cron', ...outcome, threshold, model: TOPIC_MODEL, seconds: (Date.now() - t0) / 1000 })
       return outcome
     }
     return this.replenish({
@@ -598,20 +668,33 @@ export class AutoTopicStore implements TopicSource {
       trigger: input.trigger ?? 'cron',
       maxCalls: input.maxCalls ?? MAX_TOPIC_CALLS,
       threshold,
+      timeoutMs: input.timeoutMs !== undefined ? input.timeoutMs - (Date.now() - t0) : undefined,
     })
   }
 
-  async replenish(input: { posts: PostMeta[]; avoid: string[]; trigger: string; maxCalls: number; threshold: number }): Promise<ReplenishOutcome> {
+  async replenish(input: {
+    posts: PostMeta[]
+    avoid: string[]
+    trigger: string
+    maxCalls: number
+    threshold: number
+    timeoutMs?: number
+  }): Promise<ReplenishOutcome> {
     const t0 = Date.now()
+    // 持ち時間（Cron の回は 600 秒。記事の回の中の補充は呼ぶ側が決める）。過ぎたら呼び出しを打ち切る
+    const deadlineMs = t0 + (input.timeoutMs ?? TOPIC_RUN_BUDGET_MS)
     const slugs = input.posts.map((p) => p.slug)
     const accepted: AutoTopic[] = []
     const rejected: Rejected[] = []
-    const usage: { input_tokens: number; output_tokens: number }[] = []
+    const log: ClaudeCallLog[] = []
+    const fallbacks: ModelFallback[] = []
     let calls = 0
+    let longestMs = 0
     let unusedBefore = 0
     let unusedAfter = 0
     let status: ReplenishOutcome['status'] = 'failed'
     let reason: string | undefined
+    let stoppedForTime: string | undefined
 
     let locked: boolean | Error
     try {
@@ -633,7 +716,7 @@ export class AutoTopicStore implements TopicSource {
         calls: 0,
         titles: [],
       }
-      await this.record(outcome.status, { trigger: input.trigger, ...outcome, model: MODEL, seconds: (Date.now() - t0) / 1000 })
+      await this.record(outcome.status, { trigger: input.trigger, ...outcome, model: TOPIC_MODEL, seconds: (Date.now() - t0) / 1000 })
       return outcome
     }
     try {
@@ -641,10 +724,19 @@ export class AutoTopicStore implements TopicSource {
       unusedAfter = unusedBefore
       for (let i = 0; i < input.maxCalls; i++) {
         if (i > 0 && unusedAfter >= input.threshold) break
+        // 時間の残りを見る（1回目は MIN_TOPIC_CALL_MS、2回目は「1回目の 1.3 倍」と MIN_TOPIC_CALL_MS の長いほうが要る）
+        const left = deadlineMs - Date.now()
+        const need = Math.max(MIN_TOPIC_CALL_MS, 1.3 * longestMs)
+        if (left < need) {
+          stoppedForTime = `残り ${Math.round(left / 1000)} 秒で、${i + 1} 回目の呼び出しに要る ${Math.round(need / 1000)} 秒に足りない`
+          console.log(`[blog] 題材の呼び出しをやめる（${stoppedForTime}）`)
+          break
+        }
         const all = await this.listAll() // 使わないことにした題材とも重ねない
         calls++
-        const { candidates, usage: u } = await this.ask(input.posts, all, input.avoid)
-        usage.push(u)
+        const c0 = Date.now()
+        const candidates = await this.ask(input.posts, all, input.avoid, { deadlineMs, log, fallbacks })
+        longestMs = Math.max(longestMs, Date.now() - c0)
         const v = validateCandidates(candidates, { posts: input.posts, auto: all, now: this.now() })
         rejected.push(...v.rejected)
         if (v.accepted.length) {
@@ -654,7 +746,9 @@ export class AutoTopicStore implements TopicSource {
         unusedAfter = countUnusedTopics(slugs, await this.list())
       }
       status = accepted.length ? 'added' : 'failed'
-      if (!accepted.length) reason = `候補 ${rejected.length} 件がすべて検査で落ちました`
+      if (!accepted.length) {
+        reason = calls === 0 ? `時間が足りないため呼びませんでした（${stoppedForTime ?? '不明'}）` : `候補 ${rejected.length} 件がすべて検査で落ちました`
+      }
     } catch (err) {
       status = accepted.length ? 'added' : 'failed'
       reason = errorMessage(err)
@@ -671,6 +765,8 @@ export class AutoTopicStore implements TopicSource {
       unusedAfter,
       calls,
       titles: accepted.map((t) => t.title),
+      costUsd: sumCost(log),
+      ...(fallbacks[0] ? { modelFallback: fallbacks[0] } : {}),
     }
     await this.record(status, {
       trigger: input.trigger,
@@ -679,9 +775,11 @@ export class AutoTopicStore implements TopicSource {
       rejectedCandidates: rejected,
       threshold: input.threshold,
       diceThreshold: Number(DICE_THRESHOLD.toFixed(3)),
-      model: MODEL,
-      usage,
-      costUsd: costUsd(usage),
+      model: TOPIC_MODEL,
+      // API の応答ごと（手順・モデル・stop_reason・トークン・費用・時間）。安全網が働いた回は、前のモデルの行も入る
+      usage: usageRows(log),
+      requests: log.length,
+      ...(stoppedForTime ? { stoppedForTime } : {}),
       seconds: (Date.now() - t0) / 1000,
     })
     return outcome

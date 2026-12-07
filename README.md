@@ -84,7 +84,7 @@ NEXT_PUBLIC_SITE_URL=https://www.momihogushi-marisa.jp
 `/blog` の記事は **content/blog（Git）と Vercel Blob の両方**から読みます（`lib/blog.ts`。同じ slug は content/blog を優先）。
 
 - **しくみ**：Vercel Cron（`vercel.json` の `crons`）が毎日 10:30（日本時間）に `/api/cron/daily-post` を呼ぶ
-  → 題材を選ぶ → Claude（`claude-sonnet-4-6`）で書く → Vercel Blob（非公開のストア `marisa-kimitsu-hp-blog`）の
+  → 題材を選ぶ → Claude（`claude-sonnet-5-5`。2026-12-07 夜までは `claude-sonnet-4-6`）で書く → Vercel Blob（非公開のストア `marisa-kimitsu-hp-blog`）の
   `blog/posts/<日付>/<slug>.md` に保存 → トップ・ブログ・カテゴリ・sitemap.xml を描き直す（ISR。GitHub への push も再デプロイも要らない）。
   予備の回は 15:30（`/api/cron/daily-post?slot=backup`）。その日の記事が無ければ書き、あれば本番のページに出ているかを確かめる。
 - **題材（人が足さなくても尽きない。2026-12-07 夕から）**：
@@ -92,7 +92,7 @@ NEXT_PUBLIC_SITE_URL=https://www.momihogushi-marisa.jp
     そのあとは自動で作った題材（Blob の `blog/state/topics-auto.json`）を**古い順**に使う。
     （もとは使い切ったあと手の題材をランダムに選び直して日付を付けていた → 同じ題名の記事が最大 10 本並んだので、やめた）
   - 題材の補充：毎朝 8:10 の Cron（`/api/cron/daily-post?slot=topics`）。使っていない題材が **30 本より少なければ**、
-    記事を書くのと同じ Claude（`claude-sonnet-4-6`）に候補を 16 件出させ（API は 2 回まで）、機械の検査に通ったものだけを足す。
+    Claude Haiku 5.5（`claude-haiku-5-5`。2026-12-07 夜までは記事と同じ `claude-sonnet-4-6`）に候補を 16 件出させ（API は 2 回まで）、機械の検査に通ったものだけを足す。
     30 本以上なら API を呼ばずに見送る。記事の回で題材が1本も無ければ、その場で1回だけ補充してから書く。処理は `lib/autopost/topics.ts`。
   - 検査（落ちた候補は理由つきで記録に残す）：形（題名・slug・カテゴリ・キーワード・factsUsed・searchIntent）／slug が既にある記事・題材と重ならない／
     カテゴリがサイトのもの／禁止の言葉（「治る」「改善」「治療」「No.1」「最安」・料金・キャンペーン・日付、「人気」「増えて」などの傾向の主張）／事実に無い数字／
@@ -110,11 +110,30 @@ NEXT_PUBLIC_SITE_URL=https://www.momihogushi-marisa.jp
 - **公開の決まり（下書きは置かない。2026-12-07 夕から）**：検査（API の応答が途中で切れていない・本文 1,000 文字以上）に通った記事はそのまま公開。
   通らなかった記事は公開も下書きもせず、同じ回の中で別の題材を試す（**最大 3 本**。次の題材は「経過＋1.3×いちばん長かった試み＋60 秒」が
   持ち時間 600 秒に収まるときだけ）。失敗した原稿と理由は実行の記録にだけ残る。その日に失敗した題材は、予備の回でも選ばない。
-- **中身**：もとの GitHub Actions（`scripts/generate-daily-post.ts`）と同じプロンプト・モデル・記事の形。
+- **中身**：もとの GitHub Actions（`scripts/generate-daily-post.ts`）と同じプロンプト・記事の形（モデルは下の「モデルと費用」）。
   処理は `lib/autopost/generate.ts`、保存先は `lib/autopost/store.ts`（Vercel Blob）、Blob の操作は `lib/autopost/blob.ts`。
+- **モデルと費用（2026-12-07 夜から。依頼者の指示「他にも費用が無駄にかさんでるサイトは安く抑えれるようにして　なるべくクオリティを落とさずに」）**：
+  - 記事：`claude-sonnet-5-5`（同じ Sonnet の新しい版。料金は入力 $3→$2・出力 $15→$10 / 100 万トークン）。Sonnet 4.6 のときと同じく**考えずに書く**
+    （`thinking: {type: "between_tools"}`。Sonnet 5.5 では `disabled` が使えない）・effort `high`（4.6 の既定と同じ）・max_tokens 16000（前は 4096。
+    新しいモデルは同じ文が約 3 割多いトークンになる）・ストリーミングなし。**プロンプトは1字も変えていない**。
+  - 題材の候補：`claude-haiku-5-5`（入力 $0.10・出力 $0.50 / 100 万トークン）。考えてから答える（adaptive thinking・effort `high`）・max_tokens 64000・
+    ストリーミング。プロンプト・検査・件数（16 件・API は 2 回まで）は同じ。応答が max_tokens で切れたら、半分の 8 件で1回だけ頼み直す。
+    持ち時間：Cron の回は 600 秒、記事の回の中の補充は最大 300 秒（記事を書く時間 240 秒を残す）。
+  - 応答の読み方（`lib/autopost/claude.ts`）：`stop_reason` が `end_turn` のときだけ書き終わった答え。`max_tokens`（途中で切れた）・`refusal`（断られた。
+    `stop_details.category` を記録）は失敗＝公開も保存もしない（記事は同じ回で別の題材を試す）。本文は `text` のブロックだけをつなぐ（応答は `thinking` から始まることがある）。
+  - **安全網**：新しいモデルが HTTP 400 `invalid_request_error` か 404 `not_found_error` で断ったら、その手順だけ前の `claude-sonnet-4-6`・前の依頼の形で1回だけやり直し、
+    実行の記録に `modelFallback`（step・from・to・status・message）を残す。429・5xx・時間切れ（SDK の再試行に任せる）、refusal、検査の不合格では戻さない。
+    **記録に `modelFallback` があったら**、その日も記事は出ている（前のモデルで書いた）が、新しい依頼の形を直すこと。
+  - 費用の目安：記事1本 約 $0.04〜0.05（Sonnet 4.6。使ったトークンは記録していなかったので、2,670 文字・48.6 秒の記事から見積もり）→ 約 $0.035〜0.04
+    （Sonnet 5.5。料金は 2/3、トークンは約 1.3 倍）。題材の補充 1 回（16 件）は実測 $0.073（Sonnet 4.6・入力 10,475・出力 2,760 トークン）→
+    Haiku 5.5 では考える分を入れても 1〜3 セント（ほかのサイトの実測 $0.023〜0.033）。毎回の記録に呼び出しごとのモデル・トークン・費用（`calls`・`usage`・`costUsd`）が残る。
+  - プロンプトのキャッシュは使っていない：記事のプロンプトは約 1,500 トークンで、同じ回でもう一度送るのは試みが失敗したときだけ。
+    題材は呼び出しごとにプロンプトが変わる（1 回目に足した題材が 2 回目に入る・半分で頼み直すときは件数が変わる）うえ、Haiku 5.5 の入力は安い（1 回 0.1 セントほど）。
 - **二重投稿の防止**：その日の記事（Blob と content/blog）があれば書かない。実行中はその日の鍵 `blog/locks/<日付>.json`。記事は上書きしない。
 - **記録**：毎回 `blog/runs/<日付>/<時刻>-<回>-<結果>-<題材>.json`（published / skipped / failed と理由・試した題材 `attempts`）。
   題材の補充は `blog/runs/<日付>/<時刻>-topics-<added|skipped|failed>.json`（足した題名・落ちた候補と理由・使ったトークンと費用の目安・秒数）。
+  2026-12-07 夜から、記事の回にも呼び出しごとのモデル・stop_reason・トークン・費用（`calls`・`usage`・`costUsd`。試みごとの `attempts[].model`・`costUsd`）、
+  題材の回にも呼び出しごとの行（`usage`：手順 topics／topics-half・モデル・stop_reason・トークン・費用）、安全網が働いたときは `modelFallback` が入る。
   見る場所：Vercel のダッシュボード → Storage → `marisa-kimitsu-hp-blog` → Browse。ログは Vercel の Logs で `blog.daily`・`blog.topics` を検索。
 - **手で動かす**（Git Bash では先頭に `MSYS_NO_PATHCONV=1`）：記事 `vercel crons run /api/cron/daily-post`（その日の記事があれば何もしない）／
   題材 `vercel crons run "/api/cron/daily-post?slot=topics"`（30 本以上あれば何もしない）。

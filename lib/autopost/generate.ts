@@ -12,12 +12,28 @@
  *     （同じ題名の記事が最大 10 本並んだ）→ やめた。題材が無ければ、その場で1回だけ補充してから書く
  *   - 失敗した記事は公開しない・下書きにも置かない。同じ実行の中で別の題材を試す（最大 3 本。時間の残りを見て）。
  *     その日に失敗した題材は、その日はもう選ばない（予備の回は別の題材で書く）
+ *
+ * 2026-12-07 夜（依頼者の指示「他にも費用が無駄にかさんでるサイトは安く抑えれるようにして　なるべくクオリティを落とさずに」）：
+ *   - 記事を書くモデルを Sonnet 4.6 → Sonnet 5.5 に（同じ Sonnet の新しい版で、料金は入力 $3→$2・出力 $15→$10 / 100 万トークン）。
+ *     Sonnet 4.6 は thinking を付けずに呼んでいた（＝考えずに書く・effort は既定の high）ので、同じく考えずに書く
+ *     thinking: between_tools・effort high にした（adaptive にすると考える分のトークンが増える）。プロンプトは1字も変えていない。
+ *     max_tokens は 4096 → 16000（新しいモデルは同じ文が約 3 割多いトークンになる。1.3 倍以上・16000 以上の決まり）
+ *   - 呼び出しは lib/autopost/claude.ts を通す（stop_reason を先に見る・text のブロックだけを読む・持ち時間で打ち切る・
+ *     Sonnet 5.5 が 400／404 で断ったら、その回だけ前の Sonnet 4.6・前の形で書き直して modelFallback を記録に残す）
  */
 import Anthropic from '@anthropic-ai/sdk'
 import matter from 'gray-matter'
+import { callClaude, sumCost, sumUsage, type ClaudeCallLog, type ClaudeUsage, type ModelFallback } from './claude'
 
-/** 記事を書くモデル（もとのスクリプトと同じ。Sonnet 4.6 の effort は既定で high） */
-export const MODEL = 'claude-sonnet-4-6'
+/** 記事を書くモデル（2026-12-07 夜から。前は claude-sonnet-4-6） */
+export const MODEL = 'claude-sonnet-5-5'
+/** 記事の effort（Sonnet 4.6 のときの既定と同じ high） */
+export const WRITER_EFFORT = 'high'
+/** 記事の応答の上限（前の 4096 × 1.3 以上・16000 以上。16000 ならストリーミングなしで送れる） */
+export const WRITER_MAX_TOKENS = 16000
+/** 安全網で戻す前のモデルと上限（前の依頼の形そのまま） */
+export const PREVIOUS_MODEL = 'claude-sonnet-4-6'
+export const PREVIOUS_MAX_TOKENS = 4096
 
 // ─── 設定 ────────────────────────────────────────────────────────────────────
 
@@ -63,14 +79,28 @@ export type ReplenishOutcome = {
   unusedAfter: number
   calls: number
   titles: string[]
+  /** API の費用の目安（米ドル。2026-12-07 夜から） */
+  costUsd?: number
+  /** 安全網が働いたとき（Haiku 5.5 が 400／404 で断り、前の Sonnet 4.6・前の形でやり直した） */
+  modelFallback?: ModelFallback
 }
 
 /** 自動の題材の置き場所（本番は lib/autopost/topics.ts の AutoTopicStore） */
 export interface TopicSource {
   /** 自動の題材（古い順） */
   list(): Promise<AutoTopic[]>
-  /** 題材を作って足す（API の呼び出しは maxCalls 回まで。使っていない題材が threshold 以上になったらやめる） */
-  replenish(input: { posts: PostMeta[]; avoid: string[]; trigger: string; maxCalls: number; threshold: number }): Promise<ReplenishOutcome>
+  /**
+   * 題材を作って足す（API の呼び出しは maxCalls 回まで。使っていない題材が threshold 以上になったらやめる）。
+   * timeoutMs：補充に使ってよい時間（過ぎたら呼び出しを打ち切る）
+   */
+  replenish(input: {
+    posts: PostMeta[]
+    avoid: string[]
+    trigger: string
+    maxCalls: number
+    threshold: number
+    timeoutMs?: number
+  }): Promise<ReplenishOutcome>
 }
 
 export const TOPICS: Topic[] = [
@@ -325,7 +355,8 @@ export function todayStr(): string {
 
 // ─── 記事生成 ─────────────────────────────────────────────────────────────────
 
-export async function generatePost(topic: Topic, client: Anthropic = new Anthropic()): Promise<string> {
+/** 記事のプロンプト（2026-12-07 夜にモデルを変えたときも、文は1字も変えていない） */
+export function writerPrompt(topic: Topic): { systemPrompt: string; userPrompt: string } {
   const systemPrompt = `あなたは${SITE.name}のブログ執筆者です。
 ${SITE.name}は${SITE.area}を主な対象エリアとする${SITE.business}サロンです。
 
@@ -363,19 +394,59 @@ ${SITE.name}は${SITE.area}を主な対象エリアとする${SITE.business}サ�
 
 本文のみ出力してください（frontmatterは不要）。`
 
-  const message = await client.messages.create({
-    model: MODEL,
-    max_tokens: 4096,
-    messages: [{ role: 'user', content: userPrompt }],
-    system: systemPrompt,
+  return { systemPrompt, userPrompt }
+}
+
+/**
+ * 記事の依頼（API に送る中身）。
+ *   body：Sonnet 5.5。Sonnet 4.6 と同じく考えずに書く（thinking: between_tools。Sonnet 5.5 では disabled が 400 になるので、
+ *         これが「考えない」いちばん低い設定）・effort high・max_tokens 16000・ストリーミングなし。temperature などは送らない
+ *   previous：安全網で戻す前の形（2026-12-07 夜までの依頼そのまま：Sonnet 4.6・max_tokens 4096・thinking も effort も付けない）
+ */
+export function writerRequests(topic: Topic) {
+  const { systemPrompt, userPrompt } = writerPrompt(topic)
+  const messages = [{ role: 'user' as const, content: userPrompt }]
+  return {
+    body: {
+      model: MODEL,
+      max_tokens: WRITER_MAX_TOKENS,
+      system: systemPrompt,
+      messages,
+      thinking: { type: 'between_tools' },
+      output_config: { effort: WRITER_EFFORT },
+    },
+    previous: {
+      model: PREVIOUS_MODEL,
+      max_tokens: PREVIOUS_MAX_TOKENS,
+      messages,
+      system: systemPrompt,
+    },
+  }
+}
+
+export type WriteOptions = {
+  /** この呼び出しに使ってよい時間（実行の持ち時間の残り）。過ぎたら打ち切る */
+  timeoutMs?: number
+  /** API の応答ごとに呼ぶ（費用の集計） */
+  onCall?: (log: ClaudeCallLog) => void
+  /** 安全網が働いたときに呼ぶ */
+  onFallback?: (fb: ModelFallback) => void
+}
+
+export async function generatePost(topic: Topic, client: Anthropic = new Anthropic(), opts: WriteOptions = {}): Promise<string> {
+  const { body, previous } = writerRequests(topic)
+  // 応答の読み方（lib/autopost/claude.ts）：stop_reason が end_turn 以外（max_tokens＝途中で切れた・refusal＝断られた）は失敗として投げる。
+  // 本文は text のブロックだけをつなぐ。Sonnet 5.5 が 400／404 で断ったら、前の Sonnet 4.6・前の形で1回だけ書き直す
+  const r = await callClaude(client, {
+    step: 'write',
+    body,
+    stream: false,
+    previous,
+    deadlineMs: opts.timeoutMs === undefined ? undefined : Date.now() + opts.timeoutMs,
+    onCall: opts.onCall,
+    onFallback: opts.onFallback,
   })
-
-  const content = message.content[0]
-  if (content.type !== 'text') throw new Error('Unexpected response type')
-  // 2026-12-07 追加（検査を足しただけ。依頼の形は同じ）：上限で途中で切れた記事は公開しない
-  if (message.stop_reason === 'max_tokens') throw new Error('記事が max_tokens（4096）で途中で切れました')
-
-  return content.text.trim()
+  return r.text.trim()
 }
 
 /** 記事の本文の最低の文字数（2026-12-07 追加。これまでの 161 本は 2,630〜3,851 文字。断り文や空の応答を公開しない） */
@@ -433,6 +504,9 @@ export type Attempt = {
   ms: number
   /** 失敗した試みの原稿（書けていれば） */
   article?: string
+  /** この試みで最後に答えたモデルと、この試みの API の費用の目安（2026-12-07 夜から） */
+  model?: string
+  costUsd?: number
 }
 
 export type RunResult = {
@@ -454,6 +528,12 @@ export type RunResult = {
   attempts?: Attempt[]
   /** 題材が無くて、その場で補充したとき */
   replenish?: ReplenishOutcome
+  /** 記事の API の呼び出し（2026-12-07 夜から：手順・モデル・stop_reason・トークン・費用の目安。題材の補充の分は題材の記録に） */
+  calls?: ClaudeCallLog[]
+  usage?: ClaudeUsage
+  costUsd?: number
+  /** 安全網が働いたとき（Sonnet 5.5 が 400／404 で断り、前の Sonnet 4.6・前の形で書き直した） */
+  modelFallback?: ModelFallback
 }
 
 export const topicIdOf = (slug: string) => slug.replace(/-\d{8}$/, '')
@@ -466,6 +546,12 @@ export const MAX_TOPIC_ATTEMPTS = 3
 export const RUN_BUDGET_MS = 600_000
 /** その場で補充するときの API の呼び出しの上限・使っていない題材の目安（Cron の slot=topics と同じ目安） */
 export const TOPIC_THRESHOLD = 30
+/**
+ * 記事の回の中で題材を補充するときに使ってよい時間（2026-12-07 夜から。題材は Haiku 5.5 が考えてから答えるので時間がかかる）。
+ * 補充のあとに記事を書く時間 WRITE_RESERVE_MS を必ず残す
+ */
+export const TOPIC_INLINE_BUDGET_MS = 300_000
+export const WRITE_RESERVE_MS = 240_000
 
 /**
  * 1回分の自動投稿（もとのスクリプトの main と同じ順番：既存の記事 → 題材 → 書く → 保存）。
@@ -491,7 +577,17 @@ export async function runDailyPost(opts: {
   const now = opts.now ?? Date.now
   const budget = Math.min(opts.budgetMs ?? RUN_BUDGET_MS, RUN_BUDGET_MS)
   const started = now()
-  const done = (r: Omit<RunResult, 'model' | 'durationMs'>): RunResult => ({ ...r, model: MODEL, durationMs: now() - started })
+  // 記事の API の呼び出しと安全網（実行の記録に残す）
+  const calls: ClaudeCallLog[] = []
+  const fallbacks: ModelFallback[] = []
+  const done = (r: Omit<RunResult, 'model' | 'durationMs'>): RunResult => ({
+    ...r,
+    // 最後に答えたモデル（安全網で前のモデルが書いた回は claude-sonnet-4-6）。API を呼ばなかった回は MODEL
+    model: calls.length ? calls[calls.length - 1].model : MODEL,
+    durationMs: now() - started,
+    ...(calls.length ? { calls, usage: sumUsage(calls), costUsd: sumCost(calls) } : {}),
+    ...(fallbacks.length ? { modelFallback: fallbacks[0] } : {}),
+  })
 
   if (!process.env.ANTHROPIC_API_KEY && !opts.write) {
     return done({ status: 'failed', reason: 'ANTHROPIC_API_KEY が設定されていません' })
@@ -513,7 +609,15 @@ export async function runDailyPost(opts: {
   const attempts: Attempt[] = []
   let replenish: ReplenishOutcome | undefined
   let saving = false // save は、どの結果でも自分で鍵を返す
-  const write = opts.write ?? ((t: Topic) => generatePost(t, opts.client))
+  // 1回の呼び出しは、実行の持ち時間の残りで打ち切る
+  const write =
+    opts.write ??
+    ((t: Topic) =>
+      generatePost(t, opts.client, {
+        timeoutMs: budget - (now() - started),
+        onCall: (c) => calls.push(c),
+        onFallback: (f) => fallbacks.push(f),
+      }))
   try {
     const posts = await store.listExistingPosts()
     const existingSlugs = posts.map((p) => p.slug)
@@ -532,8 +636,15 @@ export async function runDailyPost(opts: {
       let autoTopics = opts.topics ? await opts.topics.list() : []
       let topic = pickTopic(existingSlugs, autoTopics, avoid)
       if (!topic && opts.topics && !replenish) {
-        // 題材が無い → その場で1回だけ補充する（記録は blog/runs/<日付>/<時刻>-topics-<結果>.json）
-        replenish = await opts.topics.replenish({ posts, avoid, trigger: 'post-run', maxCalls: 1, threshold: TOPIC_THRESHOLD })
+        // 題材が無い → その場で1回だけ補充する（記録は blog/runs/<日付>/<時刻>-topics-<結果>.json）。記事を書く時間は残す
+        replenish = await opts.topics.replenish({
+          posts,
+          avoid,
+          trigger: 'post-run',
+          maxCalls: 1,
+          threshold: TOPIC_THRESHOLD,
+          timeoutMs: Math.min(TOPIC_INLINE_BUDGET_MS, budget - (now() - started) - WRITE_RESERVE_MS),
+        })
         autoTopics = await opts.topics.list()
         topic = pickTopic(existingSlugs, autoTopics, avoid)
       }
@@ -551,6 +662,12 @@ export async function runDailyPost(opts: {
       const source = autoTopics.some((t) => t.slug === topic!.slug) ? 'auto' : 'static'
       console.log(`生成トピック（${n} 本目・${source}）: ${topic.title} (${topic.slug})`)
       const t0 = now()
+      const callsBefore = calls.length
+      // この試みで答えたモデルと費用（記録用）
+      const spent = () => {
+        const mine = calls.slice(callsBefore)
+        return mine.length ? { model: mine[mine.length - 1].model, costUsd: sumCost(mine) } : {}
+      }
       let body: string | undefined
       try {
         console.log('Claude API で記事を生成中...')
@@ -568,13 +685,14 @@ export async function runDailyPost(opts: {
           reason: errorMessage(err),
           ms,
           ...(body ? { article: body, chars: body.length } : {}),
+          ...spent(),
         })
         avoid.push(topic.slug)
         console.error(`題材「${topic.title}」は失敗:`, errorMessage(err))
         continue
       }
       const ms = now() - t0
-      attempts.push({ topicId: topicIdOf(topic.slug), title: topic.title, source, ok: true, chars: body.length, ms })
+      attempts.push({ topicId: topicIdOf(topic.slug), title: topic.title, source, ok: true, chars: body.length, ms, ...spent() })
 
       const meta = { title: topic.title, topicId: topicIdOf(topic.slug), category: topic.category, chars: body.length }
       if (dryRun) {
