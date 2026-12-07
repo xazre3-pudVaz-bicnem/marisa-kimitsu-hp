@@ -49,7 +49,7 @@ function publicOrigin(url: URL): string {
 /**
  * サイトを描き直す（応答を返したあとに効く）。記事の一覧のキャッシュ（BLOB_TAG）と、全ページ。
  * 「/」の layout のタグでトップ・ブログの一覧・記事・カテゴリがまとめて描き直される。
- * sitemap.xml（app/sitemap.ts）はそれでは描き直されなかった例がほかのサイトである（Next 16）ので、名指しでも指示する
+ * sitemap.xml（app/sitemap.ts）は毎回返す作りで、中身のキャッシュを BLOB_TAG で捨てる（revalidatePath は Vercel では効かないが害もない）
  */
 function refreshSite() {
   revalidateTag(BLOB_TAG, { expire: 0 })

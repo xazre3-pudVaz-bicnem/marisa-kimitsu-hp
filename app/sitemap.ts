@@ -1,6 +1,8 @@
 import type { MetadataRoute } from 'next'
+import { unstable_cache } from 'next/cache'
 import { getPosts } from '@/lib/wordpress'
 import { getAllPosts } from '@/lib/blog'
+import { BLOB_TAG } from '@/lib/autopost/blob'
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://marisa-kimitsu.com'
 
@@ -95,10 +97,22 @@ const staticRoutes: MetadataRoute.Sitemap = [
   { url: `${SITE_URL}/guide/kimitsu-massage-guide`, lastModified: MONTHLY, priority: 0.8, changeFrequency: 'monthly' },
 ]
 
-// ブログの記事（content/blog と Vercel Blob の毎日の自動投稿）を載せるので ISR にする。公開の合図（/api/cron/daily-post）ですぐ描き直す
-export const revalidate = 3600
+// ブログの記事（content/blog と Vercel Blob の毎日の自動投稿）を載せる。
+// Vercel でビルドすると sitemap.xml は静的なファイルになり、revalidate も revalidatePath も効かない（次のデプロイまで古いまま）
+// → 毎回この関数で返し、中身は Next.js のキャッシュ（タグ BLOB_TAG・1時間）に持つ。公開の合図（/api/cron/daily-post の
+//   revalidateTag(BLOB_TAG)）ですぐ捨てる。鍵にデプロイの ID を入れて、新しいデプロイが前のデプロイの中身を出さないようにする
+export const dynamic = 'force-dynamic'
+
+const cachedSitemap = unstable_cache(buildSitemap, ['marisa-sitemap-v1', process.env.VERCEL_DEPLOYMENT_ID ?? 'local'], {
+  tags: [BLOB_TAG],
+  revalidate: 3600,
+})
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  return cachedSitemap()
+}
+
+async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
   // サイトのブログの記事（/blog と同じ一覧）＋ WordPress の記事（あれば。同じ slug は1つ）
   const [blogPosts, posts] = await Promise.all([getAllPosts(), getPosts({ per_page: 100 })])
   const seen = new Set(blogPosts.map((p) => p.slug))
