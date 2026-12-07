@@ -32,7 +32,8 @@ import {
  *     形（題名・slug・カテゴリ・キーワード・事実・検索意図）／slug が英小文字とハイフンだけで、既にある記事・題材と重ならない／
  *     カテゴリがサイトのもの／禁止の言葉（書き手のプロンプトの禁止表現と同じ系統＋料金・キャンペーン・日付・医療の言葉）／
  *     題名とキーワードの数字が事実の中にある／factsUsed が FACTS の id か事実の文からそのまま抜き出した語句／
- *     主キーワード（tags[0]）がサイトの主要キーワード（トップ・地域・症状のページが受け持つ語）と同じでない／
+ *     主キーワード（tags[0]）がサイトの主要キーワード（トップ・地域・症状のページが受け持つ語）と同じでない・
+ *     地域・シーン・ガイドのページの語（木更津・当日・駐車・料金・〜分・女性 など。PAGE_OWNED_WORDS）を含まない／
  *     題名がほかの題名（手の題材・自動の題材・記事・固定ページ）と似すぎない（文字の2-gram の Dice 係数。手の題材どうしの最大が 0.549
  *     （ブランド名を除いて測定。除かないと 0.553）なので、しきい値は min(0.549+0.05, 0.5) = 0.50）／傾向・人気などの主張の言葉が無い
  *   - 1回目（2026-12-07 18:26・31 件）を人が読み、固定ページなどと同じ疑問の 15 件を RETIRED_AUTO_TOPICS で外した（ファイルには残す）
@@ -112,6 +113,13 @@ const OWNED_KEYWORDS = new Set(
     ...NAV_PAGES.filter((p) => p.href.startsWith('/symptom/') || p.href.startsWith('/menu/')).map((p) => `君津 ${p.label}`),
   ].map(keywordKey),
 )
+/**
+ * 主キーワード（tags[0]）に入っていたら落とす語（地域・シーン・ガイドのページが受け持つ）。2026-12-07 の本番の補充で
+ * 「袖ケ浦 リラクゼーション」「当日 サロン 流れ」「もみほぐし 60分 90分 違い」のような、地域・当日予約・時間の選び方の
+ * ページと同じ検索意図の候補が残ったため（言い換えなので題名の Dice では拾えない）
+ */
+export const PAGE_OWNED_WORDS =
+  /千葉|木更津|袖ケ浦|袖ヶ浦|富津|市原|館山|南房総|安房|房総|鴨川|当日|駐車|深夜|夜遅|頻度|料金|\d+\s*分|男性|女性|シニア|高齢/
 
 // ─── 題名の似かた（文字の 2-gram の Dice 係数） ───────────────────────────────
 
@@ -223,6 +231,8 @@ export function validateCandidates(
 
     // 固定ページの検索語
     if (tags && tags[0] && OWNED_KEYWORDS.has(keywordKey(tags[0]))) reasons.push(`主キーワード「${tags[0]}」は固定ページが受け持つ語`)
+    const ownedWord = tags && tags[0] ? tags[0].normalize('NFKC').match(PAGE_OWNED_WORDS) : null
+    if (ownedWord) reasons.push(`主キーワード「${tags![0]}」に地域・シーン・ガイドのページが受け持つ語「${ownedWord[0]}」`)
 
     // 題名の似かた
     if (title) {
@@ -275,6 +285,13 @@ export const RETIRED_AUTO_TOPICS: Record<string, string> = {
   'winter-acupuncture-intro': '題名に事実の無い傾向の主張（寒い季節に鍼灸を取り入れる人が増える）',
   // 2回目（18:41）に足された1件
   'drive-to-salon-fatigue-care-mindset': '/area/kisarazu・/area/sodegaura・/scene/parking と同じ疑問（木更津・袖ケ浦から車で通う）',
+  // 3回目（18:49・16 件）のうち、固定ページ・手の題材と同じ疑問、または事実に無い運用（施術の順番）に頼る 6 件
+  'first-acupuncture-visit-preparation': '/first（ご来店の流れ）・/menu/acupuncture（初めてでも受けられますか）と同じ疑問',
+  'acupuncture-session-sensation-guide': '/menu/acupuncture と同じ疑問（同じ回の first-acupuncture-visit-preparation とも重なる）・医療と誤解されやすい',
+  'momihogushi-and-head-care-order': '/menu/set・手の題材 head-set-course-appeal と重なり、施術の順番を選べるかは事実に無い',
+  '60min-vs-90min-session-decision-guide': '/guide/course-selection・手の題材 momihogushi-time-selection（時間の選び方）と同じ疑問',
+  'sodegaura-kisarazu-weekend-salon-tips': '/area/sodegaura・/area/kisarazu・/scene/holiday と同じ疑問',
+  'same-day-visit-flow-when-you-need-it': '/scene/same-day（当日予約）と同じ疑問（1回目の same-day-booking-flow-tips も外した）',
 }
 const RETIRED_SLUGS = new Set(Object.keys(RETIRED_AUTO_TOPICS))
 export const isRetiredTopic = (slug: string) => RETIRED_SLUGS.has(slug)
@@ -353,6 +370,7 @@ ${FACTS.map((f) => `[${f.id}] ${f.text}`).join('\n')}
 - 「身体の状態に合わせたケア」「負担をやわらげるサポート」「日々のメンテナンス」「すっきり感を目指す」のような言い方は可
 - 既にある記事・題材と同じ内容にしない（言い換え・語順を変えただけ・地域名を変えただけも同じとみなす）。今回出す候補どうしも、同じ疑問・同じ検索意図にしない（1つの検索意図に1件）
 - 固定ページが受け持つ検索語（ユーザーのメッセージの一覧と、「君津 マッサージ」「君津 肩こり」のような地域名＋施術名・症状名そのもの）を主キーワードにしない。
+  主キーワードには、君津以外の地域名・当日・駐車・深夜・夜遅く・頻度・料金・〜分・男性・女性・シニア・高齢も入れない（地域・シーン・ガイドのページが受け持つ）
 - 固定ページ（ユーザーのメッセージの一覧。ガイド・メニュー・症状・シーン・地域）が答えている疑問を、言い換えて題材にしない
   （例：ヘッドケアとは・足つぼとリフレクソロジーとは・通う頻度・コースの選び方・料金・当日予約・駐車場・夜遅く・男性／女性の利用）。
   症状やシーンのページと同じ悩みを扱うなら、ページが答えていない具体的な場面・切り口にする
