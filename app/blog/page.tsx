@@ -18,9 +18,12 @@ export const metadata: Metadata = {
   alternates: { canonical: '/blog' },
 }
 
-export default function BlogPage() {
-  const posts = getAllPosts()
-  const categories = getCategories()
+// 記事の一覧は Vercel Blob（毎日の自動投稿）からも読むので ISR にする。公開の合図（/api/cron/daily-post）ですぐ描き直す
+export const revalidate = 3600
+
+export default async function BlogPage() {
+  const posts = await getAllPosts()
+  const categories = await getCategories()
 
   return (
     <>

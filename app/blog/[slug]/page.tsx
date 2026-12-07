@@ -14,13 +14,18 @@ import {
 } from '@/lib/blog'
 import { BMERIT_URL, HPB_URL, SITE_URL } from '@/lib/constants'
 
+// 記事の一覧は Vercel Blob（毎日の自動投稿）からも読むので ISR にする。公開の合図（/api/cron/daily-post）ですぐ描き直す
+export const revalidate = 3600
+// ビルドの後に Vercel Blob に増えた記事も、最初に開かれたときに描く
+export const dynamicParams = true
+
 type Props = {
   params: Promise<{ slug: string }>
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
-  const post = getPostBySlug(slug)
+  const post = await getPostBySlug(slug)
   if (!post) return { title: '記事が見つかりません｜MARISA 君津店' }
 
   return {
@@ -38,16 +43,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-export function generateStaticParams() {
-  return getAllSlugs().map((slug) => ({ slug }))
+export async function generateStaticParams() {
+  return (await getAllSlugs()).map((slug) => ({ slug }))
 }
 
 export default async function BlogPostPage({ params }: Props) {
   const { slug } = await params
-  const post = getPostBySlug(slug)
+  const post = await getPostBySlug(slug)
   if (!post) notFound()
 
-  const related = getRecentPosts(3, slug)
+  const related = await getRecentPosts(3, slug)
 
   const blogPostSchema = {
     '@context': 'https://schema.org',

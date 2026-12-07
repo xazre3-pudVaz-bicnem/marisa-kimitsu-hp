@@ -9,6 +9,9 @@ import {
   CATEGORY_NAMES,
 } from '@/lib/blog'
 
+// 記事の一覧は Vercel Blob（毎日の自動投稿）からも読むので ISR にする。公開の合図（/api/cron/daily-post）ですぐ描き直す
+export const revalidate = 3600
+
 type Props = {
   params: Promise<{ category: string }>
 }
@@ -24,18 +27,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-export function generateStaticParams() {
-  return getCategories().map((cat) => ({ category: cat.slug }))
+export async function generateStaticParams() {
+  return (await getCategories()).map((cat) => ({ category: cat.slug }))
 }
 
 export default async function BlogCategoryPage({ params }: Props) {
   const { category } = await params
-  const posts = getPostsByCategory(category)
+  const posts = await getPostsByCategory(category)
   const categoryName = CATEGORY_NAMES[category]
 
   if (!categoryName) notFound()
 
-  const allCategories = getCategories()
+  const allCategories = await getCategories()
 
   return (
     <>

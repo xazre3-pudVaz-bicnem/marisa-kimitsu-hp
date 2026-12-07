@@ -101,6 +101,29 @@ Botwriter で記事を生成する場合は上記カテゴリを指定して投�
 
 ---
 
+## ブログの自動投稿（毎日1本・Vercel Cron。2026-12-07 から）
+
+`/blog` の記事は **content/blog（Git）と Vercel Blob の両方**から読みます（`lib/blog.ts`。同じ slug は content/blog を優先）。
+WordPress（`lib/wordpress.ts`）を読むのは `/news` と、sitemap.xml の追加分だけです。
+
+- **しくみ**：Vercel Cron（`vercel.json` の `crons`）が毎日 10:30（日本時間）に `/api/cron/daily-post` を呼ぶ
+  → 題材を選ぶ → Claude（`claude-sonnet-4-6`）で書く → Vercel Blob（非公開のストア `marisa-kimitsu-hp-blog`）の
+  `blog/posts/<日付>/<slug>.md` に保存 → トップ・ブログ・カテゴリ・sitemap.xml を描き直す（ISR。GitHub への push も再デプロイも要らない）。
+  予備の回は 15:30（`/api/cron/daily-post?slot=backup`）。その日の記事が無ければ書き、あれば本番のページに出ているかを確かめる。
+- **中身**：もとの GitHub Actions（`scripts/generate-daily-post.ts`）と同じ（題材の一覧・プロンプト・モデル・記事の形）。
+  処理は `lib/autopost/generate.ts`、保存先は `lib/autopost/store.ts`（Vercel Blob）、Blob の操作は `lib/autopost/blob.ts`。
+- **二重投稿の防止**：その日の記事（Blob と content/blog）があれば書かない。実行中はその日の鍵 `blog/locks/<日付>.json`。記事は上書きしない。
+- **記録**：毎回 `blog/runs/<日付>/<時刻>-<回>-<結果>-<題材>.json`（published / skipped / failed と理由）。
+  見る場所：Vercel のダッシュボード → Storage → `marisa-kimitsu-hp-blog` → Browse。ログは Vercel の Logs で `blog.daily` を検索。
+- **手で動かす**：`vercel crons run /api/cron/daily-post`（Git Bash では先頭に `MSYS_NO_PATHCONV=1`）。その日の記事があれば何もしない。
+- **止める**：`vercel.json` の `crons` を消して再デプロイする（または Vercel のダッシュボード → Settings → Cron Jobs で無効にする）。
+- **必要な環境変数（Vercel の Production）**：`ANTHROPIC_API_KEY`（チームの共有の環境変数）・`CRON_SECRET`・`BLOB_READ_WRITE_TOKEN`（ストアをつなぐと入る）。
+- **Blob の記事を Git に移すとき**：中身をそのまま `content/blog/<日付>-<slug>.md` に置けばよい（同じ slug は content/blog が優先されるので二重にならない）。
+- 旧ワークフロー `.github/workflows/daily-blog.yml` は定時の実行（schedule）を外した。手で動かすときは入力の `legacy` に `yes`
+  （Vercel Cron を止めたときだけ。Blob の記事が見えないので、同じ日に2本になりうる）。
+
+---
+
 ## 5. GitHub へ push する手順
 
 ```bash

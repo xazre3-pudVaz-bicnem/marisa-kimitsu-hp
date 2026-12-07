@@ -13,6 +13,9 @@ export const metadata: Metadata = {
   alternates: { canonical: '/' },
 }
 
+// 記事の一覧は Vercel Blob（毎日の自動投稿）からも読むので ISR にする。公開の合図（/api/cron/daily-post）ですぐ描き直す
+export const revalidate = 3600
+
 const SITE_URL_VAL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://marisa-kimitsu.com'
 
 const localBusinessSchema = {
@@ -158,8 +161,8 @@ const testimonials = [
   },
 ]
 
-export default function TopPage() {
-  const latestPosts = getAllPosts().slice(0, 3)
+export default async function TopPage() {
+  const latestPosts = (await getAllPosts()).slice(0, 3)
   return (
     <>
       <script

@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { getPosts } from '@/lib/wordpress'
+import { getAllPosts } from '@/lib/blog'
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://marisa-kimitsu.com'
 
@@ -94,14 +95,29 @@ const staticRoutes: MetadataRoute.Sitemap = [
   { url: `${SITE_URL}/guide/kimitsu-massage-guide`, lastModified: MONTHLY, priority: 0.8, changeFrequency: 'monthly' },
 ]
 
+// ブログの記事（content/blog と Vercel Blob の毎日の自動投稿）を載せるので ISR にする。公開の合図（/api/cron/daily-post）ですぐ描き直す
+export const revalidate = 3600
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const posts = await getPosts({ per_page: 100 })
-  const blogRoutes: MetadataRoute.Sitemap = posts.map((post) => ({
-    url: `${SITE_URL}/blog/${post.slug}`,
-    lastModified: new Date(post.date),
-    priority: 0.6,
-    changeFrequency: 'monthly',
-  }))
+  // サイトのブログの記事（/blog と同じ一覧）＋ WordPress の記事（あれば。同じ slug は1つ）
+  const [blogPosts, posts] = await Promise.all([getAllPosts(), getPosts({ per_page: 100 })])
+  const seen = new Set(blogPosts.map((p) => p.slug))
+  const blogRoutes: MetadataRoute.Sitemap = [
+    ...blogPosts.map((post) => ({
+      url: `${SITE_URL}/blog/${post.slug}`,
+      ...(post.date ? { lastModified: new Date(post.date) } : {}),
+      priority: 0.6,
+      changeFrequency: 'monthly' as const,
+    })),
+    ...posts
+      .filter((post) => !seen.has(post.slug))
+      .map((post) => ({
+        url: `${SITE_URL}/blog/${post.slug}`,
+        lastModified: new Date(post.date),
+        priority: 0.6,
+        changeFrequency: 'monthly' as const,
+      })),
+  ]
 
   return [...staticRoutes, ...blogRoutes]
 }

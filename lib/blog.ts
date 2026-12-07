@@ -1,7 +1,24 @@
 import fs from 'fs'
 import path from 'path'
 import matter from 'gray-matter'
+import { cache } from 'react'
+import { unstable_cache } from 'next/cache'
+import {
+  BLOB_TAG,
+  POSTS_PREFIX,
+  isBlobConfigured,
+  mapLimit,
+  slugFromPath,
+  vercelBlobOps,
+  type BlobEntry,
+} from '@/lib/autopost/blob'
 
+/**
+ * ブログの記事の読み出し口（ページ・sitemap・トップの新着はここだけを使う）。
+ * - content/blog/*.md … 2026-12-05 までの記事（GitHub Actions の自動投稿が書いて push した）
+ * - Vercel Blob の blog/posts/<日付>/<slug>.md … 2026-12-07 からの自動投稿（Vercel Cron が書く。lib/autopost/）
+ * 両方を合わせて日付の新しい順に並べる。同じ slug は content/blog を優先（Blob の記事を Git に移したときに二重にしない）。
+ */
 const POSTS_DIR = path.join(process.cwd(), 'content/blog')
 
 export const CATEGORY_NAMES: Record<string, string> = {
@@ -25,96 +42,158 @@ export interface BlogPost extends BlogPostMeta {
   content: string
 }
 
-export function getAllPosts(): BlogPostMeta[] {
-  if (!fs.existsSync(POSTS_DIR)) return []
+/**
+ * 前付けつきの Markdown 1本を記事の形にする（content/blog のファイルと Vercel Blob の記事で共通）。
+ * slug は前付けの slug、無ければファイル名（先頭の日付を外す）。slug か題名が無ければ null（一覧に出さない）
+ */
+export function parsePostFile(raw: string, fileName: string): BlogPost | null {
+  const { data, content } = matter(raw)
+  const filenameSlug = fileName.replace(/\.md$/, '').replace(/^\d{4}-\d{2}-\d{2}-/, '')
+  const slug = (data.slug as string) || filenameSlug
+  const title = data.title as string
+  if (!slug || !title) return null
+  return {
+    slug,
+    title,
+    description: (data.description as string) || '',
+    date: (data.date as string) || '',
+    category: (data.category as string) || '',
+    tags: (data.tags as string[]) || [],
+    content,
+  }
+}
 
+/**
+ * content/blog の記事（ファイル名の逆順。壊れたファイルは外す）。dir は試験用。
+ * 公開後の描き直し（ISR）と毎日の自動投稿は Vercel の関数の中で読むので、フォルダーが同梱されていないと
+ * 記事が消えた一覧になる（自動投稿は使った題材が見えず、同じ slug を選ぶ）
+ * → Vercel の本番で content/blog が無い・記事が0本なら投げる（ISR は前のページを出しつづける。next.config.ts の outputFileTracingIncludes）
+ */
+export function readLocalPosts(dir: string = POSTS_DIR): BlogPost[] {
+  const guard = dir === POSTS_DIR && Boolean(process.env.VERCEL) && process.env.NODE_ENV === 'production'
+  if (!fs.existsSync(dir)) {
+    if (guard) throw new Error(`[blog] content/blog が見つかりません（${dir}）。関数に同梱されていない可能性があります`)
+    return []
+  }
   const files = fs
-    .readdirSync(POSTS_DIR)
+    .readdirSync(dir)
     .filter((f) => f.endsWith('.md'))
     .sort()
     .reverse()
-
-  const posts: BlogPostMeta[] = []
-
+  if (guard && files.length === 0) {
+    throw new Error(`[blog] content/blog に記事がありません（${dir}）。関数に同梱されていない可能性があります`)
+  }
+  const posts: BlogPost[] = []
   for (const file of files) {
     try {
-      const filePath = path.join(POSTS_DIR, file)
-      const raw = fs.readFileSync(filePath, 'utf-8')
-      const { data } = matter(raw)
-
-      const filenameSlug = file
-        .replace(/\.md$/, '')
-        .replace(/^\d{4}-\d{2}-\d{2}-/, '')
-
-      const slug = (data.slug as string) || filenameSlug
-      const title = data.title as string
-
-      if (!slug || !title) continue
-
-      posts.push({
-        slug,
-        title,
-        description: (data.description as string) || '',
-        date: (data.date as string) || '',
-        category: (data.category as string) || '',
-        tags: (data.tags as string[]) || [],
-      })
+      const post = parsePostFile(fs.readFileSync(path.join(dir, file), 'utf-8'), file)
+      if (post) posts.push(post)
     } catch {
       // skip malformed files
     }
   }
+  return posts
+}
 
-  return posts.sort(
-    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+/**
+ * Vercel Blob の記事（blog/posts/…/*.md）を記事の形にする。読めない記事は、その1本だけ外して記録に残す（一覧全体は止めない）。
+ * read は、ページからは Next.js のキャッシュで包んだもの、Cron からはそのまま
+ */
+export async function readBlobPosts(
+  entries: BlobEntry[],
+  read: (e: BlobEntry) => Promise<string | null>,
+): Promise<BlogPost[]> {
+  const files = entries
+    .filter((e) => e.pathname.startsWith(POSTS_PREFIX) && e.pathname.endsWith('.md'))
+    .sort((a, b) => b.pathname.localeCompare(a.pathname))
+  const texts = await mapLimit(files, 8, read)
+  const posts: BlogPost[] = []
+  files.forEach((e, k) => {
+    const raw = texts[k]
+    if (raw === null) return // 一覧と読み出しの間に消された
+    try {
+      const post = parsePostFile(raw, `${slugFromPath(e.pathname)}.md`)
+      if (post) posts.push(post)
+      else console.error(`[blog] Blob の記事に題名か slug がありません（${e.pathname}）`)
+    } catch (err) {
+      console.error(`[blog] Blob の記事を読めませんでした（${e.pathname}）`, err)
+    }
+  })
+  return posts
+}
+
+/**
+ * content/blog と Blob の記事を合わせる（同じ slug は content/blog を優先）。日付の新しい順。
+ * 並べ方はもとの getAllPosts と同じ（ファイル名の逆順に並べてから、日付で並べ直す）
+ */
+export function mergePosts(local: BlogPost[], blob: BlogPost[]): BlogPost[] {
+  const seen = new Set(local.map((p) => p.slug))
+  return [...local, ...blob.filter((p) => !seen.has(p.slug))].sort(
+    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
   )
 }
 
-export function getAllSlugs(): string[] {
-  return getAllPosts().map((p) => p.slug)
-}
+/**
+ * Vercel Blob の記事。Next.js のキャッシュで包む：
+ * - 一覧（list）はタグ BLOB_TAG・1時間。Cron が公開したら revalidateTag(BLOB_TAG) ですぐ捨てる（app/api/cron/daily-post）
+ * - 本文は pathname と ETag を鍵に持ちつづける（記事は上書きしない。変われば ETag が変わる＝別の鍵）
+ */
+const cachedBlobList = unstable_cache(
+  async (): Promise<BlobEntry[]> => vercelBlobOps().list(POSTS_PREFIX),
+  ['marisa-blob-list-v1'],
+  { tags: [BLOB_TAG], revalidate: 3600 },
+)
+const cachedBlobText = unstable_cache(
+  async (pathname: string, etag: string): Promise<string | null> => {
+    void etag // 鍵にだけ使う
+    return vercelBlobOps().read(pathname)
+  },
+  ['marisa-blob-text-v1'],
+)
 
-export function getPostBySlug(slug: string): BlogPost | null {
-  if (!fs.existsSync(POSTS_DIR)) return null
-
-  const files = fs.readdirSync(POSTS_DIR).filter((f) => f.endsWith('.md'))
-
-  for (const file of files) {
-    try {
-      const filePath = path.join(POSTS_DIR, file)
-      const raw = fs.readFileSync(filePath, 'utf-8')
-      const { data, content } = matter(raw)
-
-      const filenameSlug = file
-        .replace(/\.md$/, '')
-        .replace(/^\d{4}-\d{2}-\d{2}-/, '')
-
-      const fileSlug = (data.slug as string) || filenameSlug
-
-      if (fileSlug === slug) {
-        return {
-          slug: fileSlug,
-          title: (data.title as string) || '',
-          description: (data.description as string) || '',
-          date: (data.date as string) || '',
-          category: (data.category as string) || '',
-          tags: (data.tags as string[]) || [],
-          content,
-        }
-      }
-    } catch {
-      // skip
+async function blobPosts(): Promise<BlogPost[]> {
+  if (!isBlobConfigured()) return []
+  try {
+    return await readBlobPosts(await cachedBlobList(), (e) => cachedBlobText(e.pathname, e.etag))
+  } catch (e) {
+    // Next.js の外（tsx のスクリプト）では unstable_cache が使えない → そのまま読む
+    if (String(e).includes('incrementalCache missing')) {
+      const ops = vercelBlobOps()
+      return readBlobPosts(await ops.list(POSTS_PREFIX), (x) => ops.read(x.pathname))
     }
+    // 読めないときは投げる：実行時は ISR が前のページを出しつづけ、ビルド時は公開が止まる（前の本番がそのまま）。
+    // 「記事が消えた一覧」を作って配らないため
+    console.error('[blog] Vercel Blob の記事を読めませんでした', e)
+    throw e
   }
-
-  return null
 }
 
-export function getPostsByCategory(category: string): BlogPostMeta[] {
-  return getAllPosts().filter((p) => p.category === category)
+/** 全記事（本文つき）。1回の描画の中では1回だけ読む（react の cache） */
+const getAllPostsWithContent = cache(async (): Promise<BlogPost[]> => mergePosts(readLocalPosts(), await blobPosts()))
+
+const toMeta = ({ content, ...meta }: BlogPost): BlogPostMeta => {
+  void content
+  return meta
 }
 
-export function getCategories(): { slug: string; name: string; count: number }[] {
-  const posts = getAllPosts()
+export async function getAllPosts(): Promise<BlogPostMeta[]> {
+  return (await getAllPostsWithContent()).map(toMeta)
+}
+
+export async function getAllSlugs(): Promise<string[]> {
+  return (await getAllPosts()).map((p) => p.slug)
+}
+
+export async function getPostBySlug(slug: string): Promise<BlogPost | null> {
+  return (await getAllPostsWithContent()).find((p) => p.slug === slug) ?? null
+}
+
+export async function getPostsByCategory(category: string): Promise<BlogPostMeta[]> {
+  return (await getAllPosts()).filter((p) => p.category === category)
+}
+
+export async function getCategories(): Promise<{ slug: string; name: string; count: number }[]> {
+  const posts = await getAllPosts()
   const counts: Record<string, number> = {}
 
   for (const post of posts) {
@@ -132,10 +211,8 @@ export function getCategories(): { slug: string; name: string; count: number }[]
     .sort((a, b) => b.count - a.count)
 }
 
-export function getRecentPosts(n = 5, excludeSlug?: string): BlogPostMeta[] {
-  return getAllPosts()
-    .filter((p) => p.slug !== excludeSlug)
-    .slice(0, n)
+export async function getRecentPosts(n = 5, excludeSlug?: string): Promise<BlogPostMeta[]> {
+  return (await getAllPosts()).filter((p) => p.slug !== excludeSlug).slice(0, n)
 }
 
 export function formatDate(dateStr: string): string {
