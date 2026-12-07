@@ -36,6 +36,8 @@ import {
  *     題名がほかの題名（手の題材・自動の題材・記事・固定ページ）と似すぎない（文字の2-gram の Dice 係数。手の題材どうしの最大が 0.549
  *     （ブランド名を除いて測定。除かないと 0.553）なので、しきい値は min(0.549+0.05, 0.5) = 0.50）／傾向・人気などの主張の言葉が無い
  *   - 1回目（2026-12-07 18:26・31 件）を人が読み、固定ページなどと同じ疑問の 15 件を RETIRED_AUTO_TOPICS で外した（ファイルには残す）
+ *   - 2回目（18:41）は 32 件中 31 件が「事実に無い factsUsed」で落ちた：題材の slug・ページの URL を factsUsed に書いていた
+ *     （その多くは元にしたページ・題材と同じ疑問だった）→ factsUsed の書き方をプロンプトで明示し、まだ無い切り口の例を足した
  */
 
 export const TOPICS_STATE_PATH = 'blog/state/topics-auto.json'
@@ -271,6 +273,8 @@ export const RETIRED_AUTO_TOPICS: Record<string, string> = {
   'momihogushi-and-acupuncture-combo': '同じ回の acupuncture-vs-momihogushi-guide（鍼灸ともみほぐしの違い・選び方）と重なる',
   'how-to-communicate-at-massage-salon': '同じ回の momihogushi-pressure-how-to-choose（強さ・圧の伝え方）と重なる',
   'winter-acupuncture-intro': '題名に事実の無い傾向の主張（寒い季節に鍼灸を取り入れる人が増える）',
+  // 2回目（18:41）に足された1件
+  'drive-to-salon-fatigue-care-mindset': '/area/kisarazu・/area/sodegaura・/scene/parking と同じ疑問（木更津・袖ケ浦から車で通う）',
 }
 const RETIRED_SLUGS = new Set(Object.keys(RETIRED_AUTO_TOPICS))
 export const isRetiredTopic = (slug: string) => RETIRED_SLUGS.has(slug)
@@ -353,6 +357,9 @@ ${FACTS.map((f) => `[${f.id}] ${f.text}`).join('\n')}
   （例：ヘッドケアとは・足つぼとリフレクソロジーとは・通う頻度・コースの選び方・料金・当日予約・駐車場・夜遅く・男性／女性の利用）。
   症状やシーンのページと同じ悩みを扱うなら、ページが答えていない具体的な場面・切り口にする
 - 記事は、調べものをしている人の具体的な疑問に答える切り口にする（選び方／違い／目安／過ごし方／準備／続け方／よくある疑問 など）
+- 既にある題材・ページの言い換えより、まだどこにも無い切り口を優先する（例：暮らしの具体的な場面〈長時間の運転・大掃除・引っ越し・旅行の前後・夜勤明け・在宅ワークの日・家事や育児の合間〉と体の疲れ／
+  来店の前後の過ごし方の細部〈食事・入浴・水分・服装・施術のあとの予定の立て方〉／季節の一般的な体の話題〈寒暖差・乾燥・冷房・梅雨〉）。
+  ほかの題材・ページの内容を元にしないと書けない題材は出さない
 - 傾向・人気・利用者の増減・評判など、事実に無い主張を題名に入れない
 - カテゴリを散らす：${CATEGORY_LIST}
 - 押し売りや煽りの題名にしない。サロンらしい落ち着いた言葉で
@@ -363,7 +370,8 @@ JSON だけを出す：{"topics": [...]}。${input.n} 件。各件は
 - slug：英小文字・数字・ハイフンだけ。内容が分かる英語 2〜6 語（例 "shoulder-care-after-desk-work"）。日付や連番を付けない
 - category：${Object.keys(CATEGORY_NAMES).join(' / ')} のどれか
 - tags：検索キーワード 3〜4 個（例「デスクワーク 肩こり」）。最初の1個が記事の主キーワード
-- factsUsed：題材が頼る事実 1〜4 個。上の [id]（例 "hours"）か、事実の文・これまでの題材からそのまま抜き出した語句（例 "無料駐車場あり"）
+- factsUsed：題材が頼る事実 1〜4 個。上の [id]（例 "hours"）か、事実の文・これまでの題材の題名からそのまま抜き出した語句（例 "無料駐車場あり"）だけ。
+  題材の slug やページの URL（/menu/… など）は事実ではないので書かない（書いた候補は落とす）
 - searchIntent：検索する人が知りたいこと（1文）`
 
   const staticTitles = new Set(TOPICS.map((t) => t.title))
