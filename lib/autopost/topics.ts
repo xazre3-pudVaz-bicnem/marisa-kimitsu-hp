@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { CATEGORY_NAMES } from '@/lib/blog'
 import { NAV_ITEMS } from '@/lib/constants'
 import { LOCKS_PREFIX, RUNS_PREFIX, parseRunPath, runPath, type BlobOps } from './blob'
+import { SITE_PAGES } from './site-pages'
 import {
   MODEL,
   SITE,
@@ -25,14 +26,16 @@ import {
  *   - いつ：毎朝 8:10（日本時間）の Cron（/api/cron/daily-post?slot=topics）。使っていない題材が 30 本より少なければ補充（API は 2 回まで）、
  *     30 本以上なら API を呼ばずに見送り。記事を書く回で題材が1本も無ければ、その場で1回だけ補充する
  *   - 何を渡すか：書き手が使う事実（SITE と書き手のプロンプトにある「当日予約OK」）、手の題材、自動の題材、既にある記事の題名・キーワード、
- *     その日に失敗した題材、固定ページ（ナビの一覧。その検索意図はページが受け持つ）、今日の日付と季節
+ *     その日に失敗した題材、使わないことにした題材（RETIRED_AUTO_TOPICS）、固定ページの全部（lib/autopost/site-pages.ts の 76 ページ。
+ *     その疑問・検索意図はページが受け持つ）、今日の日付と季節
  *   - 検査（落ちた候補は理由つきで実行の記録 blog/runs/<日付>/<時刻>-topics-<結果>.json に残す）：
  *     形（題名・slug・カテゴリ・キーワード・事実・検索意図）／slug が英小文字とハイフンだけで、既にある記事・題材と重ならない／
  *     カテゴリがサイトのもの／禁止の言葉（書き手のプロンプトの禁止表現と同じ系統＋料金・キャンペーン・日付・医療の言葉）／
  *     題名とキーワードの数字が事実の中にある／factsUsed が FACTS の id か事実の文からそのまま抜き出した語句／
  *     主キーワード（tags[0]）がサイトの主要キーワード（トップ・地域・症状のページが受け持つ語）と同じでない／
- *     題名がほかの題名と似すぎない（文字の2-gram の Dice 係数。手の題材どうしの最大が 0.549（ブランド名を除いて測定。
- *     除かないと 0.553）なので、しきい値は min(0.549+0.05, 0.5) = 0.50）
+ *     題名がほかの題名（手の題材・自動の題材・記事・固定ページ）と似すぎない（文字の2-gram の Dice 係数。手の題材どうしの最大が 0.549
+ *     （ブランド名を除いて測定。除かないと 0.553）なので、しきい値は min(0.549+0.05, 0.5) = 0.50）／傾向・人気などの主張の言葉が無い
+ *   - 1回目（2026-12-07 18:26・31 件）を人が読み、固定ページなどと同じ疑問の 15 件を RETIRED_AUTO_TOPICS で外した（ファイルには残す）
  */
 
 export const TOPICS_STATE_PATH = 'blog/state/topics-auto.json'
@@ -66,6 +69,8 @@ export const TOPIC_BANNED = [
   '痛みがなくなる', '痛みが消', 'no.1', 'ナンバーワン', '日本一', '地域一', '一番', '最安', '最高', '保証',
   '医療', '病院', '病気', '疾患', 'リハビリ',
   '円', '%', '％', 'キャンペーン', 'クーポン', '割引', 'セール', '限定', 'イベント', '特典', '初回', '無料体験',
+  // 事実に無い傾向・評判の主張（2026-12-07 夕の1回目に「鍼灸を取り入れる人が増える理由」が出た）
+  '増えて', '増える', '人気', '話題', '注目', '流行',
 ]
 /** 日付・年（題材は一年中読めるものだけ） */
 const DATE_PATTERNS = [/(19|20)\d{2}/, /\d{1,2}\s*月(?!\d)/]
@@ -80,11 +85,17 @@ const SITE_KEYWORDS = [
 ]
 type NavItem = { label: string; href: string; children?: readonly { label: string; href: string }[] }
 const NAV: readonly NavItem[] = NAV_ITEMS as readonly NavItem[]
-/** 固定ページ（題材の候補を出すときに渡す。この検索意図はページが受け持つ） */
-export const FIXED_PAGES: { label: string; href: string }[] = NAV.flatMap((i) => [
+/** ナビの項目（症状・メニューの名前から、ページが受け持つ検索語を作る） */
+const NAV_PAGES: { label: string; href: string }[] = NAV.flatMap((i) => [
   { label: i.label, href: i.href },
   ...(i.children ?? []).map((c) => ({ label: c.label, href: c.href })),
 ])
+/**
+ * 固定ページ（題材の候補を出すときに全部渡し、題名の似かたも比べる。この検索意図はページが受け持つ）。
+ * 2026-12-07 夕の1回目の補充はナビの項目だけを渡していたため、ガイド（/guide/…）・シーン（/scene/…）の
+ * ページと同じ疑問の題材が出た → lib/autopost/site-pages.ts の全 76 ページを渡す
+ */
+export const FIXED_PAGES: { label: string; href: string }[] = SITE_PAGES.map((p) => ({ label: p.title, href: p.href }))
 const keywordKey = (s: string) =>
   s
     .normalize('NFKC')
@@ -96,7 +107,7 @@ const keywordKey = (s: string) =>
 const OWNED_KEYWORDS = new Set(
   [
     ...SITE_KEYWORDS,
-    ...FIXED_PAGES.filter((p) => p.href.startsWith('/symptom/') || p.href.startsWith('/menu/')).map((p) => `君津 ${p.label}`),
+    ...NAV_PAGES.filter((p) => p.href.startsWith('/symptom/') || p.href.startsWith('/menu/')).map((p) => `君津 ${p.label}`),
   ].map(keywordKey),
 )
 
@@ -164,7 +175,10 @@ export function validateCandidates(
     ...ctx.posts.map((p) => p.slug),
     ...ctx.posts.map((p) => p.slug.replace(/-\d{8}$/, '')),
   ])
-  const titles = [...new Set([...TOPICS.map((t) => t.title), ...ctx.auto.map((t) => t.title), ...ctx.posts.map((p) => p.title)])]
+  // 比べる題名：手の題材・自動の題材（使わないことにしたものも）・記事・固定ページ
+  const titles = [
+    ...new Set([...TOPICS.map((t) => t.title), ...ctx.auto.map((t) => t.title), ...ctx.posts.map((p) => p.title), ...SITE_PAGES.map((p) => p.title)]),
+  ]
   const factIds = new Set(FACTS.map((f) => f.id))
   const accepted: AutoTopic[] = []
   const rejected: Rejected[] = []
@@ -236,6 +250,31 @@ export function validateCandidates(
   return { accepted, rejected }
 }
 
+/**
+ * 使わないことにした自動の題材（Blob のファイルには残す。選ばない・数えない。新しい候補との重なりの確かめには使う）。
+ * 2026-12-07 夕の1回目の補充（31 件）を人が読み、固定ページ・手の題材・同じ回のほかの題材と同じ疑問に答えるものと、
+ * 事実に無い主張を含むものを外した（1回目はナビの項目しか固定ページとして渡していなかった）。外したい題材が増えたらここに足す
+ */
+export const RETIRED_AUTO_TOPICS: Record<string, string> = {
+  'dry-head-care-what-is-it': '/guide/head-care（ヘッドケアとは）・手の題材 kimitsu-head-spa-guide（ドライ式ヘッドケア）と同じ疑問',
+  'reflexology-vs-foot-pressure-difference': '/guide/foot-reflexology（足つぼ・リフレクソロジーとは）と同じ疑問',
+  'salon-visit-interval-how-to-decide': '/guide/frequency（通う頻度の目安）・手の題材 regular-momihogushi-benefits と同じ疑問',
+  'car-access-salon-parking-tips': '/scene/parking（駐車場あり・車で行ける）と同じ疑問',
+  'free-parking-salon-benefit-mindset': '/scene/parking と同じ疑問（同じ回の car-access-salon-parking-tips とも重なる）',
+  'late-night-salon-checklist': '/scene/night（夜遅くまで営業・深夜）と同じ疑問',
+  'kimitsu-futtsu-night-salon-howto': '/scene/night・/area/futtsu と同じ疑問',
+  'same-day-booking-flow-tips': '/scene/same-day（当日予約）と同じ疑問',
+  'mens-first-relaxation-salon-guide': '/scene/men（男性も通える）と同じ疑問',
+  'shoulder-blade-tension-care': '/symptom/shoulder-blade（肩甲骨まわりの張り）と同じ疑問（題名の Dice 0.50）',
+  'head-shoulder-foot-combo-thinking': '/menu/set・/guide/course-selection・手の題材のセットコース 2 本と同じ疑問',
+  'beauty-acupuncture-vs-regular-acupuncture': '手の題材 beauty-acupuncture-guide（美容鍼とは）・/menu/beauty-acupuncture と同じ疑問',
+  'momihogushi-and-acupuncture-combo': '同じ回の acupuncture-vs-momihogushi-guide（鍼灸ともみほぐしの違い・選び方）と重なる',
+  'how-to-communicate-at-massage-salon': '同じ回の momihogushi-pressure-how-to-choose（強さ・圧の伝え方）と重なる',
+  'winter-acupuncture-intro': '題名に事実の無い傾向の主張（寒い季節に鍼灸を取り入れる人が増える）',
+}
+const RETIRED_SLUGS = new Set(Object.keys(RETIRED_AUTO_TOPICS))
+export const isRetiredTopic = (slug: string) => RETIRED_SLUGS.has(slug)
+
 /** 保存してある題材のうち、形の正しいものだけ（壊れた行は読み飛ばす。ファイルからは消さない） */
 function asAutoTopic(v: unknown): AutoTopic | null {
   const t = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
@@ -287,7 +326,15 @@ export const TOPIC_SCHEMA = {
   additionalProperties: false,
 }
 
-export function buildTopicPrompt(input: { posts: PostMeta[]; auto: AutoTopic[]; avoid: string[]; today: string; n: number }) {
+export function buildTopicPrompt(input: {
+  posts: PostMeta[]
+  auto: AutoTopic[]
+  avoid: string[]
+  today: string
+  n: number
+  retired?: { title: string; slug: string; reason: string }[]
+}) {
+  const retired = input.retired ?? []
   const system = `あなたは${SITE.name}のブログの編集者です。${SITE.name}は${SITE.area}を主な対象エリアとする${SITE.business}サロンです。
 毎日1本公開するブログ記事の「題材」（題名・slug・カテゴリ・検索キーワード）を考えます。本文は別の書き手が、題名・カテゴリ・キーワードを見て書きます。
 
@@ -300,9 +347,13 @@ ${FACTS.map((f) => `[${f.id}] ${f.text}`).join('\n')}
 - 上の事実と、これまでの題材に出てくる施術・設備・時間だけを使う。ほかのサービス・メニュー・設備・資格・数字・実績・お客様の声を作らない
 - 医療と誤解される題材にしない。次の言葉は題名・キーワード・検索意図に使わない：${TOPIC_BANNED.join('・')}
 - 「身体の状態に合わせたケア」「負担をやわらげるサポート」「日々のメンテナンス」「すっきり感を目指す」のような言い方は可
-- 既にある記事・題材と同じ内容にしない（言い換え・語順を変えただけ・地域名を変えただけも同じとみなす）
+- 既にある記事・題材と同じ内容にしない（言い換え・語順を変えただけ・地域名を変えただけも同じとみなす）。今回出す候補どうしも、同じ疑問・同じ検索意図にしない（1つの検索意図に1件）
 - 固定ページが受け持つ検索語（ユーザーのメッセージの一覧と、「君津 マッサージ」「君津 肩こり」のような地域名＋施術名・症状名そのもの）を主キーワードにしない。
-  記事は、調べものをしている人の具体的な疑問に答える切り口にする（〜とは／選び方／違い／目安／過ごし方／準備／続け方／よくある疑問 など）
+- 固定ページ（ユーザーのメッセージの一覧。ガイド・メニュー・症状・シーン・地域）が答えている疑問を、言い換えて題材にしない
+  （例：ヘッドケアとは・足つぼとリフレクソロジーとは・通う頻度・コースの選び方・料金・当日予約・駐車場・夜遅く・男性／女性の利用）。
+  症状やシーンのページと同じ悩みを扱うなら、ページが答えていない具体的な場面・切り口にする
+- 記事は、調べものをしている人の具体的な疑問に答える切り口にする（選び方／違い／目安／過ごし方／準備／続け方／よくある疑問 など）
+- 傾向・人気・利用者の増減・評判など、事実に無い主張を題名に入れない
 - カテゴリを散らす：${CATEGORY_LIST}
 - 押し売りや煽りの題名にしない。サロンらしい落ち着いた言葉で
 
@@ -336,7 +387,10 @@ ${otherPostTitles.length ? otherPostTitles.map((t) => `- ${t}`).join('\n') : '�
 ## 最近うまく書けなかった題材（同じ・似た題材にしない）
 ${input.avoid.length ? input.avoid.map((s) => `- ${known.get(s) ?? s}（${s}）`).join('\n') : '（ありません）'}
 
-## 固定ページ（この検索意図はページが受け持つ。記事の主題にしない）
+## 使わないことにした題材（固定ページ・ほかの題材と重なる、など。同じ・似た題材にしない）
+${retired.length ? retired.map((t) => `- ${t.title}（${t.slug}）… ${t.reason}`).join('\n') : '（ありません）'}
+
+## 固定ページ（この疑問・検索意図はページが受け持つ。記事の主題にしない）
 ${FIXED_PAGES.map((p) => `- ${p.label}（${p.href}）`).join('\n')}`
   return { system, user }
 }
@@ -399,8 +453,14 @@ export class AutoTopicStore implements TopicSource {
     return { topics: j.topics, etag: head.etag }
   }
 
-  async list(): Promise<AutoTopic[]> {
+  /** 保存してある題材すべて（使わないことにしたものも。新しい候補との重なりの確かめに使う） */
+  async listAll(): Promise<AutoTopic[]> {
     return (await this.readRaw()).topics.map(asAutoTopic).filter((t): t is AutoTopic => t !== null)
+  }
+
+  /** 使う題材（RETIRED_AUTO_TOPICS を除く。選ぶ・数えるのはこちら） */
+  async list(): Promise<AutoTopic[]> {
+    return (await this.listAll()).filter((t) => !isRetiredTopic(t.slug))
   }
 
   /** 題材を足す（既にある行は1つも消さない。同じ slug は足さない）。鍵を持っている間だけ呼ぶ */
@@ -443,9 +503,11 @@ export class AutoTopicStore implements TopicSource {
   }
 
   /** Claude に候補を出させる（記事を書くのと同じモデル・同じ client） */
-  private async ask(posts: PostMeta[], auto: AutoTopic[], avoid: string[]) {
+  private async ask(posts: PostMeta[], all: AutoTopic[], avoid: string[]) {
     const client = this.opts.client ?? new Anthropic()
-    const { system, user } = buildTopicPrompt({ posts, auto, avoid, today: todayStr(), n: CANDIDATES_PER_CALL })
+    const auto = all.filter((t) => !isRetiredTopic(t.slug))
+    const retired = all.filter((t) => isRetiredTopic(t.slug)).map((t) => ({ title: t.title, slug: t.slug, reason: RETIRED_AUTO_TOPICS[t.slug] }))
+    const { system, user } = buildTopicPrompt({ posts, auto, avoid, retired, today: todayStr(), n: CANDIDATES_PER_CALL })
     const message = await client.messages.create({
       model: MODEL,
       max_tokens: TOPIC_MAX_TOKENS,
@@ -553,11 +615,11 @@ export class AutoTopicStore implements TopicSource {
       unusedAfter = unusedBefore
       for (let i = 0; i < input.maxCalls; i++) {
         if (i > 0 && unusedAfter >= input.threshold) break
-        const auto = await this.list()
+        const all = await this.listAll() // 使わないことにした題材とも重ねない
         calls++
-        const { candidates, usage: u } = await this.ask(input.posts, auto, input.avoid)
+        const { candidates, usage: u } = await this.ask(input.posts, all, input.avoid)
         usage.push(u)
-        const v = validateCandidates(candidates, { posts: input.posts, auto, now: this.now() })
+        const v = validateCandidates(candidates, { posts: input.posts, auto: all, now: this.now() })
         rejected.push(...v.rejected)
         if (v.accepted.length) {
           await this.save(v.accepted)
