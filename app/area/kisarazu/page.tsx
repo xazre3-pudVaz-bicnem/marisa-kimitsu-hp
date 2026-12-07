@@ -3,7 +3,7 @@ import Link from 'next/link'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import SectionHeader from '@/components/ui/SectionHeader'
 import ReserveButton from '@/components/ui/ReserveButton'
-import { HPB_URL, BMERIT_URL, SHOP_INFO } from '@/lib/constants'
+import { HPB_URL, BMERIT_URL, SHOP_INFO, SITE_URL } from '@/lib/constants'
 
 export const metadata: Metadata = {
   title: '木更津からのアクセス・マッサージ・もみほぐし｜MARISA 君津店',
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     type: 'website',
   },
   twitter: { card: 'summary_large_image' },
-  alternates: { canonical: 'https://marisa-kimitsu.com/area/kisarazu' },
+  alternates: { canonical: `${SITE_URL}/area/kisarazu` },
 }
 
 const faqSchema = {

@@ -215,6 +215,14 @@ export async function getRecentPosts(n = 5, excludeSlug?: string): Promise<BlogP
   return (await getAllPosts()).filter((p) => p.slug !== excludeSlug).slice(0, n)
 }
 
+/**
+ * 記事の本文の先頭の「# 見出し」を外す（ページの見出し h1 に題名があるので、h1 が2つ並んでいた。2026-12-07）。
+ * 本文の最初の行が「# 」のときだけ外す（161 本中 134 本が、題名か題名の言い換えを「# 」で始めていた。本文の途中の h1 は無い）
+ */
+export function bodyWithoutLeadingH1(content: string): string {
+  return content.replace(/^\s*#[ \t][^\r\n]*(?:\r?\n)+/, '')
+}
+
 export function formatDate(dateStr: string): string {
   const d = new Date(dateStr + 'T00:00:00+09:00')
   if (isNaN(d.getTime())) return dateStr

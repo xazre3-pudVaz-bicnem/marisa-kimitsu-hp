@@ -4,7 +4,7 @@ import Image from 'next/image'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import SectionHeader from '@/components/ui/SectionHeader'
 import ReserveButton from '@/components/ui/ReserveButton'
-import { HPB_URL, BMERIT_URL, LINE_URL } from '@/lib/constants'
+import { HPB_URL, BMERIT_URL, LINE_URL, SITE_URL } from '@/lib/constants'
 
 export const metadata: Metadata = {
   title: '君津の腰まわりのつらさ・もみほぐし｜MARISA 君津店',
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     type: 'website',
   },
   twitter: { card: 'summary_large_image' },
-  alternates: { canonical: 'https://marisa-kimitsu.com/symptom/lower-back' },
+  alternates: { canonical: `${SITE_URL}/symptom/lower-back` },
 }
 
 const faqSchema = {

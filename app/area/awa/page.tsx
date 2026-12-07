@@ -3,7 +3,7 @@ import Link from 'next/link'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import SectionHeader from '@/components/ui/SectionHeader'
 import ReserveButton from '@/components/ui/ReserveButton'
-import { BMERIT_URL, HPB_URL, LINE_URL, SHOP_INFO } from '@/lib/constants'
+import { BMERIT_URL, HPB_URL, LINE_URL, SHOP_INFO, SITE_URL } from '@/lib/constants'
 
 export const metadata: Metadata = {
   title: '安房・館山方面からのマッサージ・もみほぐし｜MARISA 君津店',
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     type: 'website',
   },
   twitter: { card: 'summary_large_image' },
-  alternates: { canonical: 'https://marisa-kimitsu.com/area/awa' },
+  alternates: { canonical: `${SITE_URL}/area/awa` },
 }
 
 const faqSchema = {

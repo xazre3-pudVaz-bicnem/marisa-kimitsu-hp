@@ -10,6 +10,7 @@ import {
   getPostBySlug,
   getRecentPosts,
   formatDate,
+  bodyWithoutLeadingH1,
   CATEGORY_NAMES,
 } from '@/lib/blog'
 import { BMERIT_URL, HPB_URL, SITE_URL } from '@/lib/constants'
@@ -58,6 +59,7 @@ export default async function BlogPostPage({ params }: Props) {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
     headline: post.title,
+    url: `${SITE_URL}/blog/${slug}`,
     datePublished: post.date,
     dateModified: post.date,
     image: `${SITE_URL}/og-image.jpg`,
@@ -144,8 +146,9 @@ export default async function BlogPostPage({ params }: Props) {
 
           {/* Article Body */}
           <div className="prose-marisa max-w-none">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>
-              {post.content}
+            {/* 本文の先頭の「# 題名」は外し、ほかの h1 も h2 にする（ページの h1 は上の題名1つだけ） */}
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ h1: 'h2' }}>
+              {bodyWithoutLeadingH1(post.content)}
             </ReactMarkdown>
           </div>
 

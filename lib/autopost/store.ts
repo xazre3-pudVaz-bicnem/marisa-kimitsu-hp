@@ -3,13 +3,15 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { mergePosts, parsePostFile, readBlobPosts, readLocalPosts } from '@/lib/blog'
 import { LOCKS_PREFIX, POSTS_PREFIX, lockPath, postPath, slugFromPath, vercelBlobOps, type BlobOps } from './blob'
-import { buildPostFile, type LockResult, type PostStore, type Topic } from './generate'
+import { buildPostFile, type LockResult, type PostMeta, type PostStore, type Topic } from './generate'
 
 /**
  * 記事の保存先（lib/autopost/generate.ts の runDailyPost が使う）。
  * - BlobStore … 本番（2026-12-07 から）。Vercel Cron が書く。Vercel Blob の blog/posts/<日付>/<slug>.md
  * - FileStore … 手で動かす GitHub Actions（legacy）。content/blog/<日付>-<slug>.md に書く（もとのスクリプトと同じ）
  */
+
+const toPostMeta = (p: PostMeta): PostMeta => ({ slug: p.slug, title: p.title, tags: p.tags, category: p.category, date: p.date })
 
 /** その日（日本時間）の content/blog の記事（12/5 までの自動投稿。前付けの date か、ファイル名の先頭の日付で見る） */
 function todaysLocalPost(today: string, dir?: string): { slug: string; title: string } | null {
@@ -44,6 +46,10 @@ export class FileStore implements PostStore {
 
   async listExistingSlugs(): Promise<string[]> {
     return readLocalPosts(this.dir).map((p) => p.slug)
+  }
+
+  async listExistingPosts(): Promise<PostMeta[]> {
+    return readLocalPosts(this.dir).map(toPostMeta)
   }
 
   async save(_ref: string, { today, topic, body }: { today: string; topic: Topic; body: string }) {
@@ -136,8 +142,13 @@ export class BlobStore implements PostStore {
 
   /** content/blog と Blob の記事の slug（同じ slug は1つ） */
   async listExistingSlugs(): Promise<string[]> {
+    return (await this.listExistingPosts()).map((p) => p.slug)
+  }
+
+  /** content/blog と Blob の記事（同じ slug は content/blog を優先。日付の新しい順） */
+  async listExistingPosts(): Promise<PostMeta[]> {
     const fromBlob = await readBlobPosts(await this.ops.list(POSTS_PREFIX), (e) => this.ops.read(e.pathname))
-    return mergePosts(readLocalPosts(this.localDir), fromBlob).map((p) => p.slug)
+    return mergePosts(readLocalPosts(this.localDir), fromBlob).map(toPostMeta)
   }
 
   async save(ref: string, { today, topic, body }: { today: string; topic: Topic; body: string }) {

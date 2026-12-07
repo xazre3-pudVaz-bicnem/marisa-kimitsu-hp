@@ -5,6 +5,13 @@
  * 中身を変えずにここへ移した（題材・プロンプト・モデル・記事の形は同じ）。保存先だけを差し替えられるようにしてある（lib/autopost/store.ts）：
  *   - 本番（2026-12-07 から）：Vercel Cron → app/api/cron/daily-post/route.ts → BlobStore（Vercel Blob の blog/posts/<日付>/<slug>.md）
  *   - 手で動かす GitHub Actions（legacy）：scripts/generate-daily-post.ts → FileStore（content/blog/<日付>-<slug>.md）
+ *
+ * 2026-12-07 夕（依頼者の指示「補充しなくても全てのページ完全自動で投稿されるようにして」「下書きせずにそのまま反映させて」）：
+ *   - 題材：下の TOPICS（手で選んだ 32 本。この日までに全部使い切っていた）を先に、そのあとは自動で作った題材（lib/autopost/topics.ts。
+ *     Blob の blog/state/topics-auto.json）を古い順に使う。もとは使い切ったあと TOPICS をランダムに選び直して日付を付けていた
+ *     （同じ題名の記事が最大 10 本並んだ）→ やめた。題材が無ければ、その場で1回だけ補充してから書く
+ *   - 失敗した記事は公開しない・下書きにも置かない。同じ実行の中で別の題材を試す（最大 3 本。時間の残りを見て）。
+ *     その日に失敗した題材は、その日はもう選ばない（予備の回は別の題材で書く）
  */
 import Anthropic from '@anthropic-ai/sdk'
 import matter from 'gray-matter'
@@ -30,6 +37,40 @@ export type Topic = {
   slug: string
   category: string
   tags: string[]
+}
+
+/** 自動で作った題材（lib/autopost/topics.ts が作って確かめ、Blob の blog/state/topics-auto.json に置く）。書き方は手の題材と同じ */
+export type AutoTopic = Topic & {
+  source: 'auto'
+  /** 作った時刻（ISO）。古い順に使う */
+  createdAt: string
+  /** 題材が頼る事実（lib/autopost/topics.ts の FACTS の id か、事実の文からそのまま抜き出した語句） */
+  factsUsed: string[]
+  /** 検索する人が知りたいこと */
+  searchIntent: string
+}
+
+/** 既にある記事（content/blog と Blob。題材を選ぶ・題材を作るときの重なりの確かめに使う） */
+export type PostMeta = { slug: string; title: string; tags: string[]; category: string; date: string }
+
+/** 題材の補充の結果（実行の記録にも残す） */
+export type ReplenishOutcome = {
+  status: 'added' | 'skipped' | 'failed'
+  reason?: string
+  added: number
+  rejected: number
+  unusedBefore: number
+  unusedAfter: number
+  calls: number
+  titles: string[]
+}
+
+/** 自動の題材の置き場所（本番は lib/autopost/topics.ts の AutoTopicStore） */
+export interface TopicSource {
+  /** 自動の題材（古い順） */
+  list(): Promise<AutoTopic[]>
+  /** 題材を作って足す（API の呼び出しは maxCalls 回まで。使っていない題材が threshold 以上になったらやめる） */
+  replenish(input: { posts: PostMeta[]; avoid: string[]; trigger: string; maxCalls: number; threshold: number }): Promise<ReplenishOutcome>
 }
 
 export const TOPICS: Topic[] = [
@@ -234,8 +275,13 @@ export const TOPICS: Topic[] = [
 
 // ─── ヘルパー ──────────────────────────────────────────────────────────────────
 
-export function pickTopic(existingSlugs: string[]): Topic {
-  const available = TOPICS.filter((t) => !existingSlugs.includes(t.slug))
+/**
+ * 題材を選ぶ。手の題材（TOPICS）で未使用のものを先に（選び方はもとのまま：記事の少ないカテゴリから）、
+ * 無ければ自動の題材で未使用のものを古い順に。avoid（その日に失敗した題材）は選ばない。何も無ければ null
+ */
+export function pickTopic(existingSlugs: string[], autoTopics: AutoTopic[] = [], avoid: string[] = []): Topic | null {
+  const skip = new Set(avoid)
+  const available = TOPICS.filter((t) => !existingSlugs.includes(t.slug) && !skip.has(t.slug))
 
   if (available.length > 0) {
     // カテゴリをバランス良く選ぶ
@@ -255,13 +301,19 @@ export function pickTopic(existingSlugs: string[]): Topic {
     return available[0]
   }
 
-  // 全トピック消化済み → ランダムに選んでslugにサフィックスを付ける
-  const base = TOPICS[Math.floor(Math.random() * TOPICS.length)]
-  const date = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-  return {
-    ...base,
-    slug: `${base.slug}-${date}`,
-  }
+  // 手の題材を使い切ったら、自動の題材を古い順に（2026-12-07 までは、ここで手の題材をランダムに選び直して slug に日付を付けていた）
+  const used = new Set(existingSlugs)
+  const next = autoTopics
+    .map((t, i) => ({ t, i }))
+    .sort((a, b) => a.t.createdAt.localeCompare(b.t.createdAt) || a.i - b.i)
+    .find(({ t }) => !used.has(t.slug) && !skip.has(t.slug))
+  return next ? next.t : null
+}
+
+/** 使っていない題材の数（手の題材＋自動の題材。題材の補充の目安） */
+export function countUnusedTopics(existingSlugs: string[], autoTopics: AutoTopic[]): number {
+  const used = new Set(existingSlugs)
+  return TOPICS.filter((t) => !used.has(t.slug)).length + autoTopics.filter((t) => !used.has(t.slug)).length
 }
 
 export function todayStr(): string {
@@ -320,9 +372,14 @@ ${SITE.name}は${SITE.area}を主な対象エリアとする${SITE.business}サ�
 
   const content = message.content[0]
   if (content.type !== 'text') throw new Error('Unexpected response type')
+  // 2026-12-07 追加（検査を足しただけ。依頼の形は同じ）：上限で途中で切れた記事は公開しない
+  if (message.stop_reason === 'max_tokens') throw new Error('記事が max_tokens（4096）で途中で切れました')
 
   return content.text.trim()
 }
+
+/** 記事の本文の最低の文字数（2026-12-07 追加。これまでの 161 本は 2,630〜3,851 文字。断り文や空の応答を公開しない） */
+export const MIN_ARTICLE_CHARS = 1000
 
 // ─── 記事のファイル ────────────────────────────────────────────────────────────
 
@@ -357,10 +414,25 @@ export interface PostStore {
   acquireLock(today: string, force?: boolean): Promise<LockResult>
   /** 既にある記事の slug（題材を選ぶのに使う。もとの getExistingSlugs） */
   listExistingSlugs(): Promise<string[]>
+  /** 既にある記事（題名・キーワードつき。題材を作るときに重なりを避けるのに使う） */
+  listExistingPosts(): Promise<PostMeta[]>
   /** 記事を保存する（鍵はどの結果でも返す） */
   save(ref: string, input: { today: string; topic: Topic; body: string }): Promise<{ slug: string; path: string }>
   /** 保存しないで終わるとき（書いて見るだけ・失敗）に鍵を返す */
   release(ref: string): Promise<void>
+}
+
+/** 1本の題材を試した結果（失敗した試みは原稿と理由を実行の記録にだけ残す。blog/drafts には置かない） */
+export type Attempt = {
+  topicId: string
+  title: string
+  source: 'static' | 'auto'
+  ok: boolean
+  reason?: string
+  chars?: number
+  ms: number
+  /** 失敗した試みの原稿（書けていれば） */
+  article?: string
 }
 
 export type RunResult = {
@@ -378,27 +450,50 @@ export type RunResult = {
   durationMs: number
   /** 書いて見るだけの回の記事（保存しない） */
   file?: string
+  /** 試した題材（成功・失敗とも。最大 MAX_TOPIC_ATTEMPTS） */
+  attempts?: Attempt[]
+  /** 題材が無くて、その場で補充したとき */
+  replenish?: ReplenishOutcome
 }
 
 export const topicIdOf = (slug: string) => slug.replace(/-\d{8}$/, '')
 
 const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err)).slice(0, 500)
 
+/** 1回の実行で試す題材の数の上限（2026-12-07 の依頼「下書きせずにそのまま反映」：失敗したら別の題材で書き直す） */
+export const MAX_TOPIC_ATTEMPTS = 3
+/** 1回の実行の持ち時間（関数の上限 maxDuration 800 秒より短く）。次の題材は「経過＋1.3×いちばん長かった試み＋60 秒」が収まるときだけ */
+export const RUN_BUDGET_MS = 600_000
+/** その場で補充するときの API の呼び出しの上限・使っていない題材の目安（Cron の slot=topics と同じ目安） */
+export const TOPIC_THRESHOLD = 30
+
 /**
  * 1回分の自動投稿（もとのスクリプトの main と同じ順番：既存の記事 → 題材 → 書く → 保存）。
- * 例外は投げずに結果で返す（status: failed と理由）
+ * 例外は投げずに結果で返す（status: failed と理由）。
+ * 書けなかった・検査に通らなかった題材は公開しない。同じ実行の中で別の題材を試す（最大 MAX_TOPIC_ATTEMPTS 本）。
+ * topics を渡すと、手の題材を使い切ったあと自動の題材を使い、それも無ければ1回だけ補充する
  */
 export async function runDailyPost(opts: {
   store: PostStore
+  topics?: TopicSource
+  /** その日に失敗した題材（選ばない） */
+  avoidTopics?: string[]
   dryRun?: boolean
   force?: boolean
   client?: Anthropic
+  budgetMs?: number
+  /** 試験用（記事を書く関数の差し替え） */
+  write?: (topic: Topic) => Promise<string>
+  /** 試験用（時計） */
+  now?: () => number
 }): Promise<RunResult> {
   const { store, dryRun = false, force = false } = opts
-  const started = Date.now()
-  const done = (r: Omit<RunResult, 'model' | 'durationMs'>): RunResult => ({ ...r, model: MODEL, durationMs: Date.now() - started })
+  const now = opts.now ?? Date.now
+  const budget = Math.min(opts.budgetMs ?? RUN_BUDGET_MS, RUN_BUDGET_MS)
+  const started = now()
+  const done = (r: Omit<RunResult, 'model' | 'durationMs'>): RunResult => ({ ...r, model: MODEL, durationMs: now() - started })
 
-  if (!process.env.ANTHROPIC_API_KEY) {
+  if (!process.env.ANTHROPIC_API_KEY && !opts.write) {
     return done({ status: 'failed', reason: 'ANTHROPIC_API_KEY が設定されていません' })
   }
 
@@ -415,35 +510,103 @@ export async function runDailyPost(opts: {
     return done({ status: 'skipped', reason: lock.reason })
   }
 
-  let topic: Topic | undefined
+  const attempts: Attempt[] = []
+  let replenish: ReplenishOutcome | undefined
   let saving = false // save は、どの結果でも自分で鍵を返す
+  const write = opts.write ?? ((t: Topic) => generatePost(t, opts.client))
   try {
-    const existingSlugs = await store.listExistingSlugs()
+    const posts = await store.listExistingPosts()
+    const existingSlugs = posts.map((p) => p.slug)
     console.log(`既存記事: ${existingSlugs.length}件`)
+    const avoid = [...(opts.avoidTopics ?? [])]
+    let longest = 0
 
-    topic = pickTopic(existingSlugs)
-    console.log(`生成トピック: ${topic.title} (${topic.slug})`)
+    for (let n = 1; n <= MAX_TOPIC_ATTEMPTS; n++) {
+      if (n > 1) {
+        const elapsed = now() - started
+        if (elapsed + 1.3 * longest + 60_000 >= budget) {
+          console.log(`次の題材は試さない（経過 ${Math.round(elapsed / 1000)} 秒・いちばん長い試み ${Math.round(longest / 1000)} 秒）`)
+          break
+        }
+      }
+      let autoTopics = opts.topics ? await opts.topics.list() : []
+      let topic = pickTopic(existingSlugs, autoTopics, avoid)
+      if (!topic && opts.topics && !replenish) {
+        // 題材が無い → その場で1回だけ補充する（記録は blog/runs/<日付>/<時刻>-topics-<結果>.json）
+        replenish = await opts.topics.replenish({ posts, avoid, trigger: 'post-run', maxCalls: 1, threshold: TOPIC_THRESHOLD })
+        autoTopics = await opts.topics.list()
+        topic = pickTopic(existingSlugs, autoTopics, avoid)
+      }
+      if (!topic) {
+        if (attempts.length === 0) {
+          await store.release(lock.ref)
+          return done({
+            status: 'failed',
+            reason: `使える題材がありません${replenish ? `（その場の補充：${replenish.status}${replenish.reason ? `・${replenish.reason}` : ''}）` : ''}`,
+            replenish,
+          })
+        }
+        break
+      }
+      const source = autoTopics.some((t) => t.slug === topic!.slug) ? 'auto' : 'static'
+      console.log(`生成トピック（${n} 本目・${source}）: ${topic.title} (${topic.slug})`)
+      const t0 = now()
+      let body: string | undefined
+      try {
+        console.log('Claude API で記事を生成中...')
+        body = await write(topic)
+        console.log(`生成完了: ${body.length}文字`)
+        if (body.length < MIN_ARTICLE_CHARS) throw new Error(`本文が短すぎます（${body.length} 文字。${MIN_ARTICLE_CHARS} 文字以上）`)
+      } catch (err) {
+        const ms = now() - t0
+        longest = Math.max(longest, ms)
+        attempts.push({
+          topicId: topicIdOf(topic.slug),
+          title: topic.title,
+          source,
+          ok: false,
+          reason: errorMessage(err),
+          ms,
+          ...(body ? { article: body, chars: body.length } : {}),
+        })
+        avoid.push(topic.slug)
+        console.error(`題材「${topic.title}」は失敗:`, errorMessage(err))
+        continue
+      }
+      const ms = now() - t0
+      attempts.push({ topicId: topicIdOf(topic.slug), title: topic.title, source, ok: true, chars: body.length, ms })
 
-    console.log('Claude API で記事を生成中...')
-    const body = await generatePost(topic, opts.client)
-    console.log(`生成完了: ${body.length}文字`)
-
-    const meta = { title: topic.title, topicId: topicIdOf(topic.slug), category: topic.category, chars: body.length }
-    if (dryRun) {
-      await store.release(lock.ref)
-      return done({ status: 'dry-run', slug: topic.slug, ...meta, file: buildPostFile(topic, body, today) })
+      const meta = { title: topic.title, topicId: topicIdOf(topic.slug), category: topic.category, chars: body.length }
+      if (dryRun) {
+        await store.release(lock.ref)
+        return done({ status: 'dry-run', slug: topic.slug, ...meta, file: buildPostFile(topic, body, today), attempts, replenish })
+      }
+      saving = true
+      const saved = await store.save(lock.ref, { today, topic, body })
+      console.log(`✓ 記事を保存しました: ${saved.path}`)
+      return done({ status: 'published', slug: saved.slug, path: saved.path, ...meta, attempts, replenish })
     }
-    saving = true
-    const saved = await store.save(lock.ref, { today, topic, body })
-    console.log(`✓ 記事を保存しました: ${saved.path}`)
-    return done({ status: 'published', slug: saved.slug, path: saved.path, ...meta })
+
+    // どの題材も公開できなかった（失敗した原稿は記録にだけ残す。公開も下書きもしない）
+    await store.release(lock.ref)
+    const last = attempts.at(-1)
+    return done({
+      status: 'failed',
+      reason: `${attempts.length} 本の題材を試しましたが、公開できる記事になりませんでした（最後：${last?.reason ?? '不明'}）`,
+      ...(last ? { title: last.title, topicId: last.topicId } : {}),
+      attempts,
+      replenish,
+    })
   } catch (err) {
     if (!saving) await store.release(lock.ref).catch(() => {})
     console.error('エラー:', err)
+    const last = attempts.at(-1)
     return done({
       status: 'failed',
       reason: errorMessage(err),
-      ...(topic ? { slug: topic.slug, title: topic.title, topicId: topicIdOf(topic.slug), category: topic.category } : {}),
+      ...(last ? { title: last.title, topicId: last.topicId } : {}),
+      attempts,
+      replenish,
     })
   }
 }

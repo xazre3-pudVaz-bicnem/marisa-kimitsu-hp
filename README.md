@@ -4,7 +4,8 @@
 
 - **ターゲットキーワード**: 君津 マッサージ / 君津 もみほぐし
 - **フレームワーク**: Next.js 16 (App Router) + TypeScript + Tailwind CSS v4
-- **ブログ連携**: WordPress REST API (Headless CMS / Botwriter対応)
+- **ブログ**: content/blog（Git）＋ Vercel Blob（毎日の自動投稿。下の「ブログの自動投稿」）
+- **公開の URL**: https://www.momihogushi-marisa.jp（`momihogushi-marisa.jp` は www へ転送）
 - **デプロイ**: Vercel
 
 ---
@@ -51,13 +52,8 @@ npm run start
 
 ```env
 # 公開サイトURL（末尾スラッシュなし）
-# Vercel 本番ドメインに変更する。OGP・canonical・構造化データに使用。
-NEXT_PUBLIC_SITE_URL=https://marisa-kimitsu.com
-
-# WordPress REST API のベースURL
-# WordPress をサブドメインに設置後、実際の URL に変更する。
-# TODO: WordPress セットアップ後に更新
-NEXT_PUBLIC_WP_API_URL=https://wp.marisa-kimitsu.com/wp-json/wp/v2
+# OGP・canonical・sitemap.xml・robots.txt・構造化データに使用。未設定でも lib/constants.ts の既定（本番のドメイン）になる。
+NEXT_PUBLIC_SITE_URL=https://www.momihogushi-marisa.jp
 
 # Google Analytics 4 測定ID（省略可）
 # GA4 プロパティ作成後に追加する。
@@ -66,61 +62,64 @@ NEXT_PUBLIC_WP_API_URL=https://wp.marisa-kimitsu.com/wp-json/wp/v2
 
 | 変数名 | 必須 | 説明 |
 |--------|------|------|
-| `NEXT_PUBLIC_SITE_URL` | ✅ 必須 | 本番ドメイン（OGP・サイトマップ等に使用） |
-| `NEXT_PUBLIC_WP_API_URL` | ✅ ブログ使用時必須 | WordPress REST API エンドポイント |
+| `NEXT_PUBLIC_SITE_URL` | 推奨 | 本番ドメイン（OGP・サイトマップ等に使用）。Vercel の Production は 2026-12-07 に `https://www.momihogushi-marisa.jp` を設定済み。変えたら再デプロイ（ビルドで埋め込まれる） |
 | `NEXT_PUBLIC_GA_ID` | 任意 | Google Analytics 4 の測定ID |
 
 > **ローカル開発時**: `NEXT_PUBLIC_SITE_URL=http://localhost:3000` に変更するとOGPプレビューが正しく動作します。
 
 ---
 
-## 4. WordPressブログ連携の設定方法
+## 4. お知らせ（/news）と WordPress について（2026-12-07 に外した）
 
-### WordPress のセットアップ
-
-1. WordPress をサブドメインに設置（例: `https://wp.marisa-kimitsu.com`）
-2. WordPress REST API は標準で有効。外部から `https://wp.marisa-kimitsu.com/wp-json/wp/v2/posts` にアクセスできることを確認
-3. `.env.local` の `NEXT_PUBLIC_WP_API_URL` を実際の URL に設定
-
-### WordPress 側で作成するカテゴリ
-
-| カテゴリスラッグ | カテゴリ名 | 用途 |
-|------------------|------------|------|
-| `shoulder` | 肩こり | 肩こり関連記事 |
-| `lower-back` | 腰のつらさ | 腰痛関連記事 |
-| `head-care` | ヘッドケア | 頭・眼精疲労関連記事 |
-| `foot` | 足つぼ | 足ケア関連記事 |
-| `fatigue` | 全身疲労 | 疲れ全般の記事 |
-| `relax` | リラクゼーション | リラクゼーション全般 |
-| `news` | お知らせ | キャンペーン・営業時間変更など |
-
-### Botwriter 連携
-
-Botwriter で記事を生成する場合は上記カテゴリを指定して投稿してください。
-`/blog` ページ（`app/blog/page.tsx`）と `/news` ページ（`app/news/page.tsx`）が自動的にWordPress記事を取得して表示します。
+もとは `/news`（お知らせ）と sitemap.xml の一部が WordPress（`wp.marisa-kimitsu.com`）を読んでいたが、
+そのドメインは名前が引けず（2026-12 時点）、`/news` はいつも空のページだった。
+→ WordPress の読み込み（`lib/wordpress.ts`・`app/news/page.tsx`）を外し、`/news` は `/blog` へ 308 で転送する（`next.config.ts` の `redirects`）。
+ナビ・フッターに `/news` へのリンクは無い。お知らせを載せたくなったら、ブログの記事（content/blog）として書けば
+トップの新着・`/blog`・sitemap.xml に出る。
 
 ---
 
 ## ブログの自動投稿（毎日1本・Vercel Cron。2026-12-07 から）
 
 `/blog` の記事は **content/blog（Git）と Vercel Blob の両方**から読みます（`lib/blog.ts`。同じ slug は content/blog を優先）。
-WordPress（`lib/wordpress.ts`）を読むのは `/news` と、sitemap.xml の追加分だけです。
 
 - **しくみ**：Vercel Cron（`vercel.json` の `crons`）が毎日 10:30（日本時間）に `/api/cron/daily-post` を呼ぶ
   → 題材を選ぶ → Claude（`claude-sonnet-4-6`）で書く → Vercel Blob（非公開のストア `marisa-kimitsu-hp-blog`）の
   `blog/posts/<日付>/<slug>.md` に保存 → トップ・ブログ・カテゴリ・sitemap.xml を描き直す（ISR。GitHub への push も再デプロイも要らない）。
   予備の回は 15:30（`/api/cron/daily-post?slot=backup`）。その日の記事が無ければ書き、あれば本番のページに出ているかを確かめる。
-- **中身**：もとの GitHub Actions（`scripts/generate-daily-post.ts`）と同じ（題材の一覧・プロンプト・モデル・記事の形）。
+- **題材（人が足さなくても尽きない。2026-12-07 夕から）**：
+  - 手で選んだ題材（`lib/autopost/generate.ts` の `TOPICS`・32 本。この日までに全部使い切った）を先に、
+    そのあとは自動で作った題材（Blob の `blog/state/topics-auto.json`）を**古い順**に使う。
+    （もとは使い切ったあと手の題材をランダムに選び直して日付を付けていた → 同じ題名の記事が最大 10 本並んだので、やめた）
+  - 題材の補充：毎朝 8:10 の Cron（`/api/cron/daily-post?slot=topics`）。使っていない題材が **30 本より少なければ**、
+    記事を書くのと同じ Claude（`claude-sonnet-4-6`）に候補を 16 件出させ（API は 2 回まで）、機械の検査に通ったものだけを足す。
+    30 本以上なら API を呼ばずに見送る。記事の回で題材が1本も無ければ、その場で1回だけ補充してから書く。処理は `lib/autopost/topics.ts`。
+  - 検査（落ちた候補は理由つきで記録に残す）：形（題名・slug・カテゴリ・キーワード・factsUsed・searchIntent）／slug が既にある記事・題材と重ならない／
+    カテゴリがサイトのもの／禁止の言葉（「治る」「改善」「治療」「No.1」「最安」・料金・キャンペーン・日付など）／事実に無い数字／
+    factsUsed が事実（店名・地域・業種・営業時間・アクセス・当日予約OK）の id か、事実の文・手の題材からそのまま抜き出した語句／
+    主キーワードがトップ・地域・症状・メニューのページの語（「君津 肩こり」など）でない／
+    題名がほかの題名と似すぎない（文字の 2-gram の Dice 係数。手の題材どうしの最大が実測 0.549 → しきい値 0.50）。
+  - 足すだけで消さない。書き込みは鍵 `blog/locks/topics.json` を持っている間だけ（15 分より古い鍵は引き継ぐ。どの結果でも消す）。
+  - 題材を増やしたい・入れ替えたいとき：`TOPICS`（手の題材）に足せば、そちらが先に使われる。自動の題材の1件を使わせたくないときは、
+    `blog/state/topics-auto.json` からその行を消す（Vercel → Storage → `marisa-kimitsu-hp-blog` → Browse）。
+- **公開の決まり（下書きは置かない。2026-12-07 夕から）**：検査（API の応答が途中で切れていない・本文 1,000 文字以上）に通った記事はそのまま公開。
+  通らなかった記事は公開も下書きもせず、同じ回の中で別の題材を試す（**最大 3 本**。次の題材は「経過＋1.3×いちばん長かった試み＋60 秒」が
+  持ち時間 600 秒に収まるときだけ）。失敗した原稿と理由は実行の記録にだけ残る。その日に失敗した題材は、予備の回でも選ばない。
+- **中身**：もとの GitHub Actions（`scripts/generate-daily-post.ts`）と同じプロンプト・モデル・記事の形。
   処理は `lib/autopost/generate.ts`、保存先は `lib/autopost/store.ts`（Vercel Blob）、Blob の操作は `lib/autopost/blob.ts`。
 - **二重投稿の防止**：その日の記事（Blob と content/blog）があれば書かない。実行中はその日の鍵 `blog/locks/<日付>.json`。記事は上書きしない。
-- **記録**：毎回 `blog/runs/<日付>/<時刻>-<回>-<結果>-<題材>.json`（published / skipped / failed と理由）。
-  見る場所：Vercel のダッシュボード → Storage → `marisa-kimitsu-hp-blog` → Browse。ログは Vercel の Logs で `blog.daily` を検索。
-- **手で動かす**：`vercel crons run /api/cron/daily-post`（Git Bash では先頭に `MSYS_NO_PATHCONV=1`）。その日の記事があれば何もしない。
+- **記録**：毎回 `blog/runs/<日付>/<時刻>-<回>-<結果>-<題材>.json`（published / skipped / failed と理由・試した題材 `attempts`）。
+  題材の補充は `blog/runs/<日付>/<時刻>-topics-<added|skipped|failed>.json`（足した題名・落ちた候補と理由・使ったトークンと費用の目安・秒数）。
+  見る場所：Vercel のダッシュボード → Storage → `marisa-kimitsu-hp-blog` → Browse。ログは Vercel の Logs で `blog.daily`・`blog.topics` を検索。
+- **手で動かす**（Git Bash では先頭に `MSYS_NO_PATHCONV=1`）：記事 `vercel crons run /api/cron/daily-post`（その日の記事があれば何もしない）／
+  題材 `vercel crons run "/api/cron/daily-post?slot=topics"`（30 本以上あれば何もしない）。
 - **止める**：`vercel.json` の `crons` を消して再デプロイする（または Vercel のダッシュボード → Settings → Cron Jobs で無効にする）。
-- **必要な環境変数（Vercel の Production）**：`ANTHROPIC_API_KEY`（チームの共有の環境変数）・`CRON_SECRET`・`BLOB_READ_WRITE_TOKEN`（ストアをつなぐと入る）。
+  題材の補充だけ止めるなら `?slot=topics` の行だけ消す（題材が尽きた日は、記事の回がその場で補充する）。
+- **必要な環境変数（Vercel の Production）**：`ANTHROPIC_API_KEY`（チームの共有の環境変数）・`CRON_SECRET`・`BLOB_READ_WRITE_TOKEN`（ストアをつなぐと入る）・
+  `NEXT_PUBLIC_SITE_URL`（公開の確認に使う本番のドメイン）。
 - **Blob の記事を Git に移すとき**：中身をそのまま `content/blog/<日付>-<slug>.md` に置けばよい（同じ slug は content/blog が優先されるので二重にならない）。
 - 旧ワークフロー `.github/workflows/daily-blog.yml` は定時の実行（schedule）を外した。手で動かすときは入力の `legacy` に `yes`
-  （Vercel Cron を止めたときだけ。Blob の記事が見えないので、同じ日に2本になりうる）。
+  （Vercel Cron を止めたときだけ。Blob の記事と自動の題材が見えないので、同じ日に2本になりうる・毎回その場で題材を作る）。
 
 ---
 
@@ -150,8 +149,7 @@ git push origin main
 2. **「Add New Project」** → GitHub リポジトリを選択してインポート
 3. **Framework Preset** が `Next.js` になっていることを確認
 4. **Environment Variables** に以下を追加:
-   - `NEXT_PUBLIC_SITE_URL` = `https://あなたのドメイン.com`
-   - `NEXT_PUBLIC_WP_API_URL` = WordPress API URL
+   - `NEXT_PUBLIC_SITE_URL` = `https://www.momihogushi-marisa.jp`
    - `NEXT_PUBLIC_GA_ID` = GA4 測定ID（任意）
 5. **Deploy** ボタンをクリック
 
@@ -253,7 +251,7 @@ public/
 | よくある質問 | `/faq` | — |
 | ブログ一覧 | `/blog` | — |
 | ブログ詳細 | `/blog/[slug]` | 記事のキーワード |
-| お知らせ | `/news` | — |
+| お知らせ | `/news` → `/blog` へ 308 | — |
 | ご予約 | `/reservation` | — |
 
 ---
@@ -267,7 +265,6 @@ public/
 - [ ] `public/logo.png` を作成・配置
 - [ ] スタッフ情報をHPBから確認し、`app/staff/page.tsx` のスタッフ名・経歴を更新
 - [ ] Google Analytics 4 の測定IDを取得し `.env.local` に設定
-- [ ] WordPress をセットアップし `NEXT_PUBLIC_WP_API_URL` を設定
 - [ ] ホットペッパービューティーの最新メニュー・料金を確認し各ページを更新
 - [ ] Vercelに環境変数を設定してデプロイ
 - [ ] Google Search Console に登録・サイトマップを送信
@@ -282,7 +279,7 @@ public/
 - **スタイル**: Tailwind CSS v4（CSS-first configuration）
 - **アニメーション**: Framer Motion（必要に応じて）
 - **フォント**: Noto Sans JP / Noto Serif JP / Cormorant Garamond（next/font/google）
-- **CMS**: WordPress REST API（Headless）
+- **ブログ**: Markdown（content/blog）＋ Vercel Blob（Vercel Cron の自動投稿）
 - **SEO**: next/metadata, JSON-LD（LocalBusiness, FAQPage, BreadcrumbList, BlogPosting）
 - **デプロイ**: Vercel
 - **バージョン管理**: GitHub

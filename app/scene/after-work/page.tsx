@@ -3,7 +3,7 @@ import Link from 'next/link'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import SectionHeader from '@/components/ui/SectionHeader'
 import ReserveButton from '@/components/ui/ReserveButton'
-import { HPB_URL, BMERIT_URL } from '@/lib/constants'
+import { HPB_URL, BMERIT_URL, SITE_URL } from '@/lib/constants'
 
 export const metadata: Metadata = {
   title: '仕事帰りに立ち寄れるマッサージ・もみほぐし｜MARISA 君津店',
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     type: 'website',
   },
   twitter: { card: 'summary_large_image' },
-  alternates: { canonical: 'https://marisa-kimitsu.com/scene/after-work' },
+  alternates: { canonical: `${SITE_URL}/scene/after-work` },
 }
 
 const faqSchema = {

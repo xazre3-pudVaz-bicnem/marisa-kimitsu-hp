@@ -4,7 +4,7 @@ import './globals.css'
 import Header from '@/components/layout/Header'
 import Footer from '@/components/layout/Footer'
 import MobileReserveBar from '@/components/layout/MobileReserveBar'
-import { INSTAGRAM_URL, HPB_URL, PHONE, SHOP_INFO } from '@/lib/constants'
+import { INSTAGRAM_URL, HPB_URL, PHONE, SHOP_INFO, SITE_URL } from '@/lib/constants'
 
 const notoSans = Noto_Sans_JP({
   subsets: ['latin'],
@@ -27,13 +27,12 @@ const cormorant = Cormorant_Garamond({
   display: 'swap',
 })
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://marisa-kimitsu.com'
-
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
     default: '君津のもみほぐし・マッサージ｜MARISA 君津店',
-    template: '%s｜MARISA 君津店',
+    // 各ページの title はどれも「｜MARISA 君津店」などの店名で終わっている → ここで足すと二重になっていた（2026-12-07 に '%s｜MARISA 君津店' から変更）
+    template: '%s',
   },
   description:
     '千葉県君津市のもみほぐし・リラクゼーションサロン「MARISA 君津店」。肩こり・腰のつらさ・眼精疲労・足のだるさに対応。夜0時まで営業・当日予約OK・無料駐車場あり。君津駅から車5分。',

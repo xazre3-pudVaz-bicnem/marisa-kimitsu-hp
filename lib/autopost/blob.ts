@@ -12,6 +12,9 @@ import { BlobError, BlobNotFoundError, BlobPreconditionFailedError, del, get, he
  *                                        （そのまま content/blog/<YYYY-MM-DD>-<slug>.md として Git に移せる）。上書きしない
  *   blog/locks/<YYYY-MM-DD>.json        … その日の実行の鍵（同時に2つ動かさない。終われば消す。15分より古い鍵は止まった実行の残り）
  *   blog/runs/<YYYY-MM-DD>/<時刻>-<回>-<結果>-<題材>.json … 毎回の実行の記録（公開・見送り・失敗と理由）
+ *                                        題材の補充は <時刻>-topics-<added|skipped|failed>.json
+ *   blog/state/topics-auto.json         … 自動で作った題材（lib/autopost/topics.ts。足すだけで消さない）
+ *   blog/locks/topics.json              … 題材の補充の鍵（同時に2つ動かさない。終われば消す）
  * 日付はすべて日本時間。
  *
  * 環境変数：BLOB_READ_WRITE_TOKEN（ストアをプロジェクトにつなぐと Vercel が入れる）
@@ -52,7 +55,7 @@ export const runPath = (date: string, time: string, slot: string, status: string
 export function parseRunPath(p: string): RunName | null {
   const m = p
     .slice(RUNS_PREFIX.length)
-    .match(/^(\d{4}-\d{2}-\d{2})\/(\d{6})-([a-z]+)-(published|skipped|draft|failed)(?:-([a-z0-9-]+))?\.json$/)
+    .match(/^(\d{4}-\d{2}-\d{2})\/(\d{6})-([a-z]+)-(published|skipped|draft|failed|added)(?:-([a-z0-9-]+))?\.json$/)
   return m && p.startsWith(RUNS_PREFIX) ? { date: m[1], time: m[2], slot: m[3], status: m[4], topicId: m[5] } : null
 }
 

@@ -3,7 +3,7 @@ import Link from 'next/link'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import SectionHeader from '@/components/ui/SectionHeader'
 import ReserveButton from '@/components/ui/ReserveButton'
-import { HPB_URL, BMERIT_URL, SHOP_INFO } from '@/lib/constants'
+import { HPB_URL, BMERIT_URL, SHOP_INFO, SITE_URL } from '@/lib/constants'
 
 export const metadata: Metadata = {
   title: '君津でマッサージ・もみほぐしをお探しなら｜もみほぐし・MARISA 君津店',
@@ -35,7 +35,7 @@ export const metadata: Metadata = {
     type: 'website',
   },
   twitter: { card: 'summary_large_image' },
-  alternates: { canonical: 'https://marisa-kimitsu.com/area/kimitsu' },
+  alternates: { canonical: `${SITE_URL}/area/kimitsu` },
 }
 
 const localBusinessSchema = {
@@ -44,7 +44,7 @@ const localBusinessSchema = {
   name: SHOP_INFO.name,
   description:
     '君津市でマッサージ・もみほぐし・鍼灸・美容鍼をお探しなら。夜0時まで営業・当日予約OK・無料駐車場完備。肩こり・腰のつらさ・眼精疲労・足のだるさ・鍼灸・美容鍼まで対応。',
-  url: 'https://marisa-kimitsu.com',
+  url: SITE_URL,
   telephone: SHOP_INFO.phone,
   address: {
     '@type': 'PostalAddress',

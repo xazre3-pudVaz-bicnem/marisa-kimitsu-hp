@@ -13,6 +13,12 @@ const nextConfig: NextConfig = {
     "/sitemap.xml": ["./content/blog/**/*"],
     "/api/cron/daily-post": ["./content/blog/**/*"],
   },
+  // /news（お知らせ）は WordPress（wp.marisa-kimitsu.com）を読んでいたが、2026-12 時点でそのドメインは名前が引けず、
+  // 中身はいつも空だった。ナビ・フッターからのリンクも無い（sitemap.xml にだけ載っていた）→ 2026-12-07 からブログの一覧へ 308 で1回で転送する。
+  // 旧ドメインを第三者が取ると、その中身（題名は HTML のまま描いていた）がこのサイトに出る危険もあったので、WordPress の読み込みごと外した
+  async redirects() {
+    return [{ source: "/news", destination: "/blog", permanent: true }];
+  },
 };
 
 export default nextConfig;

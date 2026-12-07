@@ -2,8 +2,9 @@ import { timingSafeEqual } from 'node:crypto'
 import Anthropic from '@anthropic-ai/sdk'
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { BLOB_TAG, isBlobConfigured, runPath, vercelBlobOps } from '@/lib/autopost/blob'
-import { runDailyPost, todayStr, type RunResult } from '@/lib/autopost/generate'
+import { MODEL, runDailyPost, todayStr, type RunResult } from '@/lib/autopost/generate'
 import { BlobStore } from '@/lib/autopost/store'
+import { AutoTopicStore, failedTopicsToday, recordTopicsRun } from '@/lib/autopost/topics'
 import { verifyPublishedPage, type PageCheck } from '@/lib/autopost/verify'
 
 /**
@@ -15,7 +16,11 @@ import { verifyPublishedPage, type PageCheck } from '@/lib/autopost/verify'
  *   毎日 10:30（日本時間）GET /api/cron/daily-post             … その日の記事が無ければ書く → Vercel Blob に保存 → サイトを描き直す（ISR）
  *   予備 15:30            GET /api/cron/daily-post?slot=backup … その日の記事が無ければ書く。あれば本番のページで公開を確かめる
  *                                                              （出ていなければ描き直しをもう一度指示する）
+ *   題材      8:10            GET /api/cron/daily-post?slot=topics … 使っていない題材が 30 本より少なければ、Claude に題材を作らせて足す
+ *                                                              （lib/autopost/topics.ts。API は 2 回まで。30 本以上なら API を呼ばずに見送り）
  *   ?dry=1 … 書くだけ（保存しない。原稿を応答に出す）／?force=1 … その日の記事があっても、もう1本書く
+ * 2026-12-07 夕から：書けなかった題材は公開せず、同じ回の中で別の題材を試す（最大 3 本）。その日に失敗した題材は予備の回でも選ばない。
+ * 手の題材（32 本）を使い切ったので、自動の題材（Blob の blog/state/topics-auto.json）を古い順に使う。無ければその場で1回だけ補充する
  *
  * 認証：Authorization: Bearer CRON_SECRET（Vercel Cron が自動で付ける）。手で動かすとき：`vercel crons run /api/cron/daily-post`
  * Cron は転送を追わない・失敗しても再試行しない → 予備の回。関数の上限：チームは Pro（Fluid compute）＝ 800 秒。
@@ -37,7 +42,7 @@ function authorized(req: Request): boolean {
  * 公開のサイトの URL（公開の確認に使う）。
  * Vercel Cron はデプロイの URL（xxx-….vercel.app）を呼ぶ。そこはチームの保護でログインの画面に転送されるので、
  * 本番のドメイン（NEXT_PUBLIC_SITE_URL、未設定ならプロジェクトの本番ドメイン）へ行く。
- * lib/constants.ts の SITE_URL は使わない（未設定のときの既定 marisa-kimitsu.com は、2026-12-07 時点で名前が引けない）
+ * （2026-12-07 夕から NEXT_PUBLIC_SITE_URL＝https://www.momihogushi-marisa.jp。lib/constants.ts の SITE_URL と同じ）
  */
 function publicOrigin(url: URL): string {
   const fromEnv = process.env.NEXT_PUBLIC_SITE_URL?.trim()
@@ -74,18 +79,31 @@ async function recordRun(slot: string, result: RunResult, check?: PageCheck) {
 export async function GET(req: Request) {
   if (!authorized(req)) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401 })
   const url = new URL(req.url)
-  const slot = url.searchParams.get('slot') === 'backup' ? 'backup' : 'main'
+  const slotParam = url.searchParams.get('slot')
+  const slot = slotParam === 'backup' ? 'backup' : slotParam === 'topics' ? 'topics' : 'main'
   const dryRun = url.searchParams.get('dry') === '1'
+  // 1回の呼び出しは 4 分で打ち切り、SDK の再試行は2回まで（合わせて関数の上限 800 秒に収める）。
+  // キーが無ければ runDailyPost が失敗として返す。題材を作るのも、記事を書くのと同じ client
+  const client = process.env.ANTHROPIC_API_KEY ? new Anthropic({ timeout: 240_000, maxRetries: 2 }) : undefined
+
+  if (slot === 'topics') return topicsSlot(client)
 
   let result: RunResult
   let check: PageCheck | undefined
   if (!isBlobConfigured()) {
     result = { status: 'failed', reason: 'BLOB_READ_WRITE_TOKEN が設定されていません（Vercel Blob のストアをつなぐ）', model: '', durationMs: 0 }
   } else {
-    // 1回の呼び出しは 4 分で打ち切り、SDK の再試行は2回まで（合わせて関数の上限 800 秒に収める）。
-    // キーが無ければ runDailyPost が失敗として返す
-    const client = process.env.ANTHROPIC_API_KEY ? new Anthropic({ timeout: 240_000, maxRetries: 2 }) : undefined
-    result = await runDailyPost({ store: new BlobStore(), dryRun, force: url.searchParams.get('force') === '1', client })
+    const ops = vercelBlobOps()
+    // その日に失敗した題材は選ばない（読めなければ空のまま進める）
+    const avoidTopics = await failedTopicsToday(ops, todayStr()).catch(() => [])
+    result = await runDailyPost({
+      store: new BlobStore(),
+      topics: new AutoTopicStore(ops, { client }),
+      avoidTopics,
+      dryRun,
+      force: url.searchParams.get('force') === '1',
+      client,
+    })
 
     if (result.status === 'published') {
       refreshSite()
@@ -99,12 +117,43 @@ export async function GET(req: Request) {
     }
   }
   await recordRun(slot, result, check)
-  console.log(JSON.stringify({ evt: 'blog.daily', slot, ...result, file: undefined, check }))
+  // ログと応答には、失敗した試みの原稿を出さない（原稿は Blob の実行の記録にだけ残る）
+  const attempts = result.attempts?.map(({ article, ...a }) => ({ ...a, hasArticle: Boolean(article) }))
+  console.log(JSON.stringify({ evt: 'blog.daily', slot, ...result, file: undefined, attempts, check }))
 
   // 原稿は、書くだけの回（dry）だけ応答に出す
   const { file, ...rest } = result
+  rest.attempts = attempts
   return Response.json(
     { ok: result.status !== 'failed' && (check?.ok ?? true), slot, ...rest, check, ...(result.status === 'dry-run' ? { file } : {}) },
     { status: result.status === 'failed' ? 500 : 200 },
   )
+}
+
+/**
+ * 題材の補充（Cron：毎朝 8:10・/api/cron/daily-post?slot=topics）。使っていない題材が 30 本より少なければ補充する
+ * （API は 2 回まで）。記録は Blob の blog/runs/<日付>/<時刻>-topics-<added|skipped|failed>.json（lib/autopost/topics.ts が書く）
+ */
+async function topicsSlot(client: Anthropic | undefined) {
+  if (!isBlobConfigured()) {
+    return Response.json({ ok: false, slot: 'topics', status: 'failed', reason: 'BLOB_READ_WRITE_TOKEN が設定されていません' }, { status: 500 })
+  }
+  if (!client) {
+    return Response.json({ ok: false, slot: 'topics', status: 'failed', reason: 'ANTHROPIC_API_KEY が設定されていません' }, { status: 500 })
+  }
+  const t0 = Date.now()
+  const ops = vercelBlobOps()
+  try {
+    const posts = await new BlobStore(ops).listExistingPosts()
+    const avoid = await failedTopicsToday(ops, todayStr()).catch(() => [])
+    const outcome = await new AutoTopicStore(ops, { client }).ensure({ posts, avoid, trigger: 'cron' })
+    console.log(JSON.stringify({ evt: 'blog.topics', ...outcome, ms: Date.now() - t0 }))
+    return Response.json({ ok: outcome.status !== 'failed', slot: 'topics', ...outcome }, { status: outcome.status === 'failed' ? 500 : 200 })
+  } catch (err) {
+    // 記事の一覧が読めないなど（ensure の中の失敗は ensure が記録する）
+    const reason = (err instanceof Error ? err.message : String(err)).slice(0, 500)
+    console.error(JSON.stringify({ evt: 'blog.topics', status: 'failed', reason }))
+    await recordTopicsRun(ops, 'failed', { trigger: 'cron', status: 'failed', reason, model: MODEL, seconds: (Date.now() - t0) / 1000 })
+    return Response.json({ ok: false, slot: 'topics', status: 'failed', reason }, { status: 500 })
+  }
 }

@@ -1,10 +1,8 @@
 import type { MetadataRoute } from 'next'
 import { unstable_cache } from 'next/cache'
-import { getPosts } from '@/lib/wordpress'
 import { getAllPosts } from '@/lib/blog'
 import { BLOB_TAG } from '@/lib/autopost/blob'
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://marisa-kimitsu.com'
+import { SITE_URL } from '@/lib/constants'
 
 const NOW = new Date('2026-06-24')
 const MONTHLY = new Date('2026-06-24')
@@ -48,7 +46,6 @@ const staticRoutes: MetadataRoute.Sitemap = [
   { url: `${SITE_URL}/access`, lastModified: MONTHLY, priority: 0.7, changeFrequency: 'monthly' },
   { url: `${SITE_URL}/faq`, lastModified: NOW, priority: 0.8, changeFrequency: 'monthly' },
   { url: `${SITE_URL}/blog`, lastModified: NOW, priority: 0.7, changeFrequency: 'daily' },
-  { url: `${SITE_URL}/news`, lastModified: MONTHLY, priority: 0.6, changeFrequency: 'weekly' },
   { url: `${SITE_URL}/reservation`, lastModified: MONTHLY, priority: 0.9, changeFrequency: 'monthly' },
   // Area pages
   { url: `${SITE_URL}/area`, lastModified: MONTHLY, priority: 0.7, changeFrequency: 'monthly' },
@@ -113,25 +110,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 }
 
 async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
-  // サイトのブログの記事（/blog と同じ一覧）＋ WordPress の記事（あれば。同じ slug は1つ）
-  const [blogPosts, posts] = await Promise.all([getAllPosts(), getPosts({ per_page: 100 })])
-  const seen = new Set(blogPosts.map((p) => p.slug))
-  const blogRoutes: MetadataRoute.Sitemap = [
-    ...blogPosts.map((post) => ({
-      url: `${SITE_URL}/blog/${post.slug}`,
-      ...(post.date ? { lastModified: new Date(post.date) } : {}),
-      priority: 0.6,
-      changeFrequency: 'monthly' as const,
-    })),
-    ...posts
-      .filter((post) => !seen.has(post.slug))
-      .map((post) => ({
-        url: `${SITE_URL}/blog/${post.slug}`,
-        lastModified: new Date(post.date),
-        priority: 0.6,
-        changeFrequency: 'monthly' as const,
-      })),
-  ]
+  // サイトのブログの記事（/blog と同じ一覧）。2026-12-07 に WordPress の追加分を外した（ホストが無く、いつも 0 件だった）
+  const blogPosts = await getAllPosts()
+  const blogRoutes: MetadataRoute.Sitemap = blogPosts.map((post) => ({
+    url: `${SITE_URL}/blog/${post.slug}`,
+    ...(post.date ? { lastModified: new Date(post.date) } : {}),
+    priority: 0.6,
+    changeFrequency: 'monthly' as const,
+  }))
 
   return [...staticRoutes, ...blogRoutes]
 }

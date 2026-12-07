@@ -1,5 +1,10 @@
 export const SITE_NAME = 'もみほぐし・MARISA'
-export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://marisa-kimitsu.com'
+/**
+ * 公開の URL（canonical・og・sitemap.xml・robots.txt・構造化データの土台）。Vercel の Production の環境変数 NEXT_PUBLIC_SITE_URL
+ * （2026-12-07 に https://www.momihogushi-marisa.jp を設定）。未設定のときも本番のドメインにする（プロジェクトにつないである
+ * 本番のドメイン。momihogushi-marisa.jp は www へ 308）。もとの既定 marisa-kimitsu.com は名前が引けず、canonical が存在しないドメインを指していた
+ */
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://www.momihogushi-marisa.jp').replace(/\/+$/, '')
 export const HPB_URL = 'https://beauty.hotpepper.jp/kr/slnH000777799/'
 export const BMERIT_URL = 'https://g97mhk-google.b-merit.jp/h6cg93/web/reserve1/'
 export const INSTAGRAM_URL = 'https://www.instagram.com/momihogushi_marisa/'

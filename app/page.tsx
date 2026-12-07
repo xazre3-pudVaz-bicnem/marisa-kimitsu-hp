@@ -3,7 +3,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import SectionHeader from '@/components/ui/SectionHeader'
 import ReserveButton from '@/components/ui/ReserveButton'
-import { HPB_URL, BMERIT_URL, INSTAGRAM_URL, SHOP_INFO } from '@/lib/constants'
+import { HPB_URL, BMERIT_URL, INSTAGRAM_URL, SHOP_INFO, SITE_URL } from '@/lib/constants'
 import { getAllPosts, formatDate, CATEGORY_NAMES } from '@/lib/blog'
 
 export const metadata: Metadata = {
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 // 記事の一覧は Vercel Blob（毎日の自動投稿）からも読むので ISR にする。公開の合図（/api/cron/daily-post）ですぐ描き直す
 export const revalidate = 3600
 
-const SITE_URL_VAL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://marisa-kimitsu.com'
+const SITE_URL_VAL = SITE_URL
 
 const localBusinessSchema = {
   '@context': 'https://schema.org',

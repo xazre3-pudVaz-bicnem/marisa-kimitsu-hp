@@ -3,7 +3,7 @@ import Link from 'next/link'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import SectionHeader from '@/components/ui/SectionHeader'
 import ReserveButton from '@/components/ui/ReserveButton'
-import { HPB_URL, BMERIT_URL, LINE_URL } from '@/lib/constants'
+import { HPB_URL, BMERIT_URL, LINE_URL, SITE_URL } from '@/lib/constants'
 
 export const metadata: Metadata = {
   title: '君津で当日予約・すぐ予約できるマッサージをお探しなら｜もみほぐし・MARISA',
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
     type: 'website',
   },
   twitter: { card: 'summary_large_image' },
-  alternates: { canonical: 'https://marisa-kimitsu.com/scene/same-day' },
+  alternates: { canonical: `${SITE_URL}/scene/same-day` },
 }
 
 const faqSchema = {

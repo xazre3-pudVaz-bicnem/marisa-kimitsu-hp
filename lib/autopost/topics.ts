@@ -1,0 +1,621 @@
+import { randomUUID } from 'node:crypto'
+import Anthropic from '@anthropic-ai/sdk'
+import { CATEGORY_NAMES } from '@/lib/blog'
+import { NAV_ITEMS } from '@/lib/constants'
+import { LOCKS_PREFIX, RUNS_PREFIX, parseRunPath, runPath, type BlobOps } from './blob'
+import {
+  MODEL,
+  SITE,
+  TOPICS,
+  TOPIC_THRESHOLD,
+  countUnusedTopics,
+  todayStr,
+  type AutoTopic,
+  type PostMeta,
+  type ReplenishOutcome,
+  type TopicSource,
+} from './generate'
+
+/**
+ * 題材を自動で作る（2026-12-07 夕から。依頼者の指示「補充しなくても全てのページ完全自動で投稿されるようにして」）。
+ *
+ * 手で選んだ題材（lib/autopost/generate.ts の TOPICS・32 本）はこの日までに使い切っていた。人が題材を足さなくても毎日書けるように、
+ * 記事を書くのと同じ Claude（claude-sonnet-4-6）に題材の候補を 16 件出させ、機械の検査に通ったものだけを
+ * Vercel Blob の blog/state/topics-auto.json に足す（足すだけで消さない。書き込みは鍵 blog/locks/topics.json を持っている間だけ）。
+ *   - いつ：毎朝 8:10（日本時間）の Cron（/api/cron/daily-post?slot=topics）。使っていない題材が 30 本より少なければ補充（API は 2 回まで）、
+ *     30 本以上なら API を呼ばずに見送り。記事を書く回で題材が1本も無ければ、その場で1回だけ補充する
+ *   - 何を渡すか：書き手が使う事実（SITE と書き手のプロンプトにある「当日予約OK」）、手の題材、自動の題材、既にある記事の題名・キーワード、
+ *     その日に失敗した題材、固定ページ（ナビの一覧。その検索意図はページが受け持つ）、今日の日付と季節
+ *   - 検査（落ちた候補は理由つきで実行の記録 blog/runs/<日付>/<時刻>-topics-<結果>.json に残す）：
+ *     形（題名・slug・カテゴリ・キーワード・事実・検索意図）／slug が英小文字とハイフンだけで、既にある記事・題材と重ならない／
+ *     カテゴリがサイトのもの／禁止の言葉（書き手のプロンプトの禁止表現と同じ系統＋料金・キャンペーン・日付・医療の言葉）／
+ *     題名とキーワードの数字が事実の中にある／factsUsed が FACTS の id か事実の文からそのまま抜き出した語句／
+ *     主キーワード（tags[0]）がサイトの主要キーワード（トップ・地域・症状のページが受け持つ語）と同じでない／
+ *     題名がほかの題名と似すぎない（文字の2-gram の Dice 係数。手の題材どうしの最大が 0.549（ブランド名を除いて測定。
+ *     除かないと 0.553）なので、しきい値は min(0.549+0.05, 0.5) = 0.50）
+ */
+
+export const TOPICS_STATE_PATH = 'blog/state/topics-auto.json'
+export const TOPICS_LOCK_PATH = `${LOCKS_PREFIX}topics.json`
+/** 鍵がこれより古ければ、止まった実行の残りとみなす */
+export const TOPICS_LOCK_STALE_MS = 15 * 60 * 1000
+/** 1回に頼む候補の数（12〜20 の間） */
+export const CANDIDATES_PER_CALL = 16
+/** 題材の応答の上限（16 件の JSON は 3,000〜5,000 トークンほど。ストリーミングなしで送れる範囲） */
+export const TOPIC_MAX_TOKENS = 8000
+/** Cron（slot=topics）での API の呼び出しの上限 */
+export const MAX_TOPIC_CALLS = 2
+
+/** 題材が頼ってよい事実（書き手のプロンプトが使っているものだけ。新しい事実は足さない） */
+export const FACTS: { id: string; text: string }[] = [
+  { id: 'name', text: SITE.name },
+  { id: 'area', text: SITE.area },
+  { id: 'business', text: SITE.business },
+  { id: 'hours', text: SITE.hours },
+  { id: 'access', text: SITE.access },
+  { id: 'same-day', text: '当日予約OK' },
+]
+
+/** 事実として引用してよい文（FACTS と、手で選んだ題材の題名・キーワード） */
+const FACT_CORPUS = [...FACTS.map((f) => f.text), ...TOPICS.flatMap((t) => [t.title, ...t.tags])].join('\n')
+const FACT_DIGITS = new Set(FACT_CORPUS.normalize('NFKC').match(/\d+/g) ?? [])
+
+/** 題名・キーワード・検索意図に使わない言葉（書き手のプロンプトの禁止表現と同じ系統。題名は短いので言い換えも落とす） */
+export const TOPIC_BANNED = [
+  '治る', '治す', '治り', '治療', '治癒', '完治', '診断', '診察', '改善', '効く', '効果がある', '必ず', '絶対',
+  '痛みがなくなる', '痛みが消', 'no.1', 'ナンバーワン', '日本一', '地域一', '一番', '最安', '最高', '保証',
+  '医療', '病院', '病気', '疾患', 'リハビリ',
+  '円', '%', '％', 'キャンペーン', 'クーポン', '割引', 'セール', '限定', 'イベント', '特典', '初回', '無料体験',
+]
+/** 日付・年（題材は一年中読めるものだけ） */
+const DATE_PATTERNS = [/(19|20)\d{2}/, /\d{1,2}\s*月(?!\d)/]
+
+/**
+ * サイトの主要キーワード（トップ・地域・症状・メニューのページが受け持つ）。記事の主キーワード（tags[0]）にしない。
+ * app/layout.tsx の keywords と、ナビ（lib/constants.ts の NAV_ITEMS）の症状・メニューの名前に「君津」を付けたもの
+ */
+const SITE_KEYWORDS = [
+  '君津 マッサージ', '君津 もみほぐし', '君津 リラクゼーション', '君津 肩こり', '君津 腰痛', '君津 足つぼ', '君津 ヘッドスパ',
+  '君津 夜遅く マッサージ', '君津 当日予約', '木更津 もみほぐし', '木更津 マッサージ', '富津 マッサージ', '袖ケ浦 マッサージ',
+]
+type NavItem = { label: string; href: string; children?: readonly { label: string; href: string }[] }
+const NAV: readonly NavItem[] = NAV_ITEMS as readonly NavItem[]
+/** 固定ページ（題材の候補を出すときに渡す。この検索意図はページが受け持つ） */
+export const FIXED_PAGES: { label: string; href: string }[] = NAV.flatMap((i) => [
+  { label: i.label, href: i.href },
+  ...(i.children ?? []).map((c) => ({ label: c.label, href: c.href })),
+])
+const keywordKey = (s: string) =>
+  s
+    .normalize('NFKC')
+    .toLowerCase()
+    .split(/[\s・、,]+/)
+    .filter(Boolean)
+    .sort()
+    .join(' ')
+const OWNED_KEYWORDS = new Set(
+  [
+    ...SITE_KEYWORDS,
+    ...FIXED_PAGES.filter((p) => p.href.startsWith('/symptom/') || p.href.startsWith('/menu/')).map((p) => `君津 ${p.label}`),
+  ].map(keywordKey),
+)
+
+// ─── 題名の似かた（文字の 2-gram の Dice 係数） ───────────────────────────────
+
+/** 比べる前の形：全角半角をそろえ、小文字にし、店の名前（どの題名にも入る）と記号・空白を除く */
+export function normTitleForDice(s: string): string {
+  return s
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/もみほぐし\s*marisa|marisa\s*君津店|marisa/g, '')
+    .replace(/[\s、。，．・：:；;！!？?「」『』（）()［］[\]【】〜~—–_/／｜|＋+＆&＊*"'“”‘’-]/g, '')
+}
+
+function bigrams(s: string): Map<string, number> {
+  const n = normTitleForDice(s)
+  const m = new Map<string, number>()
+  for (let i = 0; i < n.length - 1; i++) {
+    const b = n.slice(i, i + 2)
+    m.set(b, (m.get(b) ?? 0) + 1)
+  }
+  return m
+}
+
+export function dice(a: string, b: string): number {
+  const A = bigrams(a)
+  const B = bigrams(b)
+  let inter = 0
+  let na = 0
+  let nb = 0
+  for (const v of A.values()) na += v
+  for (const v of B.values()) nb += v
+  for (const [k, v] of A) inter += Math.min(v, B.get(k) ?? 0)
+  return na + nb ? (2 * inter) / (na + nb) : 0
+}
+
+export function maxPairDice(titles: string[]): number {
+  let max = 0
+  for (let i = 0; i < titles.length; i++) for (let j = i + 1; j < titles.length; j++) max = Math.max(max, dice(titles[i], titles[j]))
+  return max
+}
+
+/** 手で選んだ題名どうしの最大（実測 0.549）＋0.05 と 0.5 の小さいほう */
+export const DICE_THRESHOLD = Math.min(maxPairDice(TOPICS.map((t) => t.title)) + 0.05, 0.5)
+
+// ─── 候補の検査 ───────────────────────────────────────────────────────────────
+
+export type Rejected = { title: string; slug: string; reasons: string[] }
+
+const isStr = (v: unknown): v is string => typeof v === 'string'
+const isStrArr = (v: unknown): v is string[] => Array.isArray(v) && v.every(isStr)
+
+/**
+ * 候補を機械で確かめる（並んだ順に。先に通った候補とも比べる）。通ったものは source: "auto" と createdAt を付けて返す
+ */
+export function validateCandidates(
+  candidates: unknown[],
+  ctx: { posts: PostMeta[]; auto: AutoTopic[]; now?: Date },
+): { accepted: AutoTopic[]; rejected: Rejected[] } {
+  const base = (ctx.now ?? new Date()).getTime()
+  const categories = new Set(Object.keys(CATEGORY_NAMES))
+  const taken = new Set<string>([
+    ...TOPICS.map((t) => t.slug),
+    ...ctx.auto.map((t) => t.slug),
+    ...ctx.posts.map((p) => p.slug),
+    ...ctx.posts.map((p) => p.slug.replace(/-\d{8}$/, '')),
+  ])
+  const titles = [...new Set([...TOPICS.map((t) => t.title), ...ctx.auto.map((t) => t.title), ...ctx.posts.map((p) => p.title)])]
+  const factIds = new Set(FACTS.map((f) => f.id))
+  const accepted: AutoTopic[] = []
+  const rejected: Rejected[] = []
+
+  candidates.forEach((raw, i) => {
+    const c = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+    const reasons: string[] = []
+    const title = isStr(c.title) ? c.title.trim() : ''
+    const slug = isStr(c.slug) ? c.slug.trim() : ''
+    const category = isStr(c.category) ? c.category.trim() : ''
+    const tags = isStrArr(c.tags) ? c.tags.map((t) => t.trim()).filter(Boolean) : null
+    const factsUsed = isStrArr(c.factsUsed) ? c.factsUsed.map((t) => t.trim()).filter(Boolean) : null
+    const searchIntent = isStr(c.searchIntent) ? c.searchIntent.trim() : ''
+
+    // 形
+    if (title.length < 12 || title.length > 70) reasons.push(`題名の長さ（${title.length} 文字。12〜70）`)
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+){1,7}$/.test(slug) || slug.length > 60) reasons.push('slug の形（英小文字・数字・ハイフンで 2〜8 語・60 文字まで）')
+    else if (/-\d+$/.test(slug)) reasons.push('slug の末尾が数字（日付・連番は付けない）')
+    if (!categories.has(category)) reasons.push(`カテゴリ「${category}」はサイトに無い`)
+    if (!tags || tags.length < 2 || tags.length > 6 || tags.some((t) => t.length > 30) || new Set(tags).size !== tags.length) {
+      reasons.push('キーワード（2〜6 個・30 文字まで・重複なし）')
+    }
+    if (!factsUsed || factsUsed.length < 1 || factsUsed.length > 6) reasons.push('factsUsed（1〜6 個）')
+    if (searchIntent.length < 8 || searchIntent.length > 150) reasons.push('searchIntent（8〜150 文字）')
+
+    // slug の重なり
+    if (slug && (taken.has(slug) || accepted.some((a) => a.slug === slug))) reasons.push(`slug「${slug}」は使用済み`)
+
+    // 禁止の言葉・日付・数字
+    const text = [title, ...(tags ?? []), searchIntent].join('\n').normalize('NFKC').toLowerCase()
+    const banned = TOPIC_BANNED.filter((w) => text.includes(w.normalize('NFKC').toLowerCase()))
+    if (banned.length) reasons.push(`禁止の言葉：${banned.join('・')}`)
+    if (DATE_PATTERNS.some((re) => re.test([title, ...(tags ?? [])].join(' ').normalize('NFKC')))) reasons.push('日付・年が入っている')
+    const digits = ([title, ...(tags ?? [])].join(' ').normalize('NFKC').match(/\d+/g) ?? []).filter((d) => !FACT_DIGITS.has(d))
+    if (digits.length) reasons.push(`事実に無い数字：${[...new Set(digits)].join('・')}`)
+
+    // 事実
+    const unknownFacts = (factsUsed ?? []).filter((f) => !factIds.has(f) && !(f.length >= 2 && FACT_CORPUS.includes(f)))
+    if (unknownFacts.length) reasons.push(`事実に無い factsUsed：${unknownFacts.join('／')}`)
+
+    // 固定ページの検索語
+    if (tags && tags[0] && OWNED_KEYWORDS.has(keywordKey(tags[0]))) reasons.push(`主キーワード「${tags[0]}」は固定ページが受け持つ語`)
+
+    // 題名の似かた
+    if (title) {
+      let worst = { d: 0, t: '' }
+      for (const t of [...titles, ...accepted.map((a) => a.title)]) {
+        const d = dice(title, t)
+        if (d > worst.d) worst = { d, t }
+      }
+      if (worst.d >= DICE_THRESHOLD) reasons.push(`題名が「${worst.t}」と似すぎ（${worst.d.toFixed(2)} ≥ ${DICE_THRESHOLD.toFixed(2)}）`)
+    }
+
+    if (reasons.length) {
+      rejected.push({ title, slug, reasons })
+      return
+    }
+    accepted.push({
+      title,
+      slug,
+      category,
+      tags: tags!,
+      source: 'auto',
+      createdAt: new Date(base + i).toISOString(),
+      factsUsed: factsUsed!,
+      searchIntent,
+    })
+  })
+  return { accepted, rejected }
+}
+
+/** 保存してある題材のうち、形の正しいものだけ（壊れた行は読み飛ばす。ファイルからは消さない） */
+function asAutoTopic(v: unknown): AutoTopic | null {
+  const t = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+  if (!isStr(t.title) || !isStr(t.slug) || !isStr(t.category) || !isStrArr(t.tags) || !isStr(t.createdAt)) return null
+  return {
+    title: t.title,
+    slug: t.slug,
+    category: t.category,
+    tags: t.tags,
+    source: 'auto',
+    createdAt: t.createdAt,
+    factsUsed: isStrArr(t.factsUsed) ? t.factsUsed : [],
+    searchIntent: isStr(t.searchIntent) ? t.searchIntent : '',
+  }
+}
+
+// ─── プロンプト ───────────────────────────────────────────────────────────────
+
+const CATEGORY_LIST = Object.entries(CATEGORY_NAMES)
+  .map(([k, v]) => `${k}（${v}）`)
+  .join('・')
+
+function season(date: string): string {
+  const m = Number(date.slice(5, 7))
+  return m <= 2 || m === 12 ? '冬' : m <= 5 ? '春' : m <= 8 ? '夏' : '秋'
+}
+
+export const TOPIC_SCHEMA = {
+  type: 'object',
+  properties: {
+    topics: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          slug: { type: 'string' },
+          category: { type: 'string', enum: Object.keys(CATEGORY_NAMES) },
+          tags: { type: 'array', items: { type: 'string' } },
+          factsUsed: { type: 'array', items: { type: 'string' } },
+          searchIntent: { type: 'string' },
+        },
+        required: ['title', 'slug', 'category', 'tags', 'factsUsed', 'searchIntent'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['topics'],
+  additionalProperties: false,
+}
+
+export function buildTopicPrompt(input: { posts: PostMeta[]; auto: AutoTopic[]; avoid: string[]; today: string; n: number }) {
+  const system = `あなたは${SITE.name}のブログの編集者です。${SITE.name}は${SITE.area}を主な対象エリアとする${SITE.business}サロンです。
+毎日1本公開するブログ記事の「題材」（題名・slug・カテゴリ・検索キーワード）を考えます。本文は別の書き手が、題名・カテゴリ・キーワードを見て書きます。
+
+# 使ってよい事実（[id] 文）
+${FACTS.map((f) => `[${f.id}] ${f.text}`).join('\n')}
+このほか、ユーザーのメッセージにある「これまでの題材」（サロンが手で選んだもの）に出てくる施術・設備・時間も事実として使ってよい。
+
+# 題材の決まり
+- 一年中読める題材にする。料金・割引・キャンペーン・クーポン・イベント・日付・年・特定の月を題材にしない（季節の一般的な話題は可）
+- 上の事実と、これまでの題材に出てくる施術・設備・時間だけを使う。ほかのサービス・メニュー・設備・資格・数字・実績・お客様の声を作らない
+- 医療と誤解される題材にしない。次の言葉は題名・キーワード・検索意図に使わない：${TOPIC_BANNED.join('・')}
+- 「身体の状態に合わせたケア」「負担をやわらげるサポート」「日々のメンテナンス」「すっきり感を目指す」のような言い方は可
+- 既にある記事・題材と同じ内容にしない（言い換え・語順を変えただけ・地域名を変えただけも同じとみなす）
+- 固定ページが受け持つ検索語（ユーザーのメッセージの一覧と、「君津 マッサージ」「君津 肩こり」のような地域名＋施術名・症状名そのもの）を主キーワードにしない。
+  記事は、調べものをしている人の具体的な疑問に答える切り口にする（〜とは／選び方／違い／目安／過ごし方／準備／続け方／よくある疑問 など）
+- カテゴリを散らす：${CATEGORY_LIST}
+- 押し売りや煽りの題名にしない。サロンらしい落ち着いた言葉で
+
+# 出力
+JSON だけを出す：{"topics": [...]}。${input.n} 件。各件は
+- title：日本語で 20〜45 文字くらい。読者の状況や疑問が分かる題名（「：」で副題を付けてもよい）
+- slug：英小文字・数字・ハイフンだけ。内容が分かる英語 2〜6 語（例 "shoulder-care-after-desk-work"）。日付や連番を付けない
+- category：${Object.keys(CATEGORY_NAMES).join(' / ')} のどれか
+- tags：検索キーワード 3〜4 個（例「デスクワーク 肩こり」）。最初の1個が記事の主キーワード
+- factsUsed：題材が頼る事実 1〜4 個。上の [id]（例 "hours"）か、事実の文・これまでの題材からそのまま抜き出した語句（例 "無料駐車場あり"）
+- searchIntent：検索する人が知りたいこと（1文）`
+
+  const staticTitles = new Set(TOPICS.map((t) => t.title))
+  const autoTitles = new Set(input.auto.map((t) => t.title))
+  const otherPostTitles = [...new Set(input.posts.map((p) => p.title))].filter((t) => !staticTitles.has(t) && !autoTitles.has(t))
+  const known = new Map([...TOPICS, ...input.auto].map((t) => [t.slug, t.title]))
+  const line = (t: { title: string; slug: string; category: string; tags: string[] }) =>
+    `- ${t.title}（${t.slug}・${t.category}・${t.tags.join('／')}）`
+
+  const user = `今日は ${input.today}（${season(input.today)}）です。新しい題材を ${input.n} 件考えてください。
+
+## これまでの題材（サロンが手で選んだもの。どれも記事になっています）
+${TOPICS.map(line).join('\n')}
+
+## 自動で作った題材（記事になったもの・これから書くもの）
+${input.auto.length ? input.auto.map(line).join('\n') : '（まだありません）'}
+
+## そのほかの記事の題名
+${otherPostTitles.length ? otherPostTitles.map((t) => `- ${t}`).join('\n') : '（ありません）'}
+
+## 最近うまく書けなかった題材（同じ・似た題材にしない）
+${input.avoid.length ? input.avoid.map((s) => `- ${known.get(s) ?? s}（${s}）`).join('\n') : '（ありません）'}
+
+## 固定ページ（この検索意図はページが受け持つ。記事の主題にしない）
+${FIXED_PAGES.map((p) => `- ${p.label}（${p.href}）`).join('\n')}`
+  return { system, user }
+}
+
+/** JSON を読む（構造化出力で JSON だけが返る想定。念のため前後の文やコードの囲みを外す） */
+function parseTopicsJson(text: string): unknown[] {
+  const s = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '')
+  const start = s.indexOf('{')
+  const end = s.lastIndexOf('}')
+  if (start < 0 || end <= start) throw new Error('題材の応答に JSON がありません')
+  const j = JSON.parse(s.slice(start, end + 1)) as { topics?: unknown }
+  if (!Array.isArray(j.topics)) throw new Error('題材の応答に topics の配列がありません')
+  return j.topics
+}
+
+/** Sonnet 4.6 の料金（入力 $3・出力 $15 / 100 万トークン）での目安 */
+const costUsd = (u: { input_tokens: number; output_tokens: number }[]) =>
+  Number(u.reduce((s, x) => s + (x.input_tokens * 3 + x.output_tokens * 15) / 1e6, 0).toFixed(4))
+
+const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err)).slice(0, 500)
+
+/** 題材の実行の記録（blog/runs/<日付>/<時刻>-topics-<added|skipped|failed>.json）。書けなくても本体は止めない */
+export async function recordTopicsRun(
+  ops: BlobOps,
+  status: ReplenishOutcome['status'],
+  body: Record<string, unknown>,
+  now: Date = new Date(),
+) {
+  const time = new Date(now.getTime() + 9 * 3600 * 1000).toISOString().slice(11, 19).replaceAll(':', '')
+  await ops
+    .create(runPath(todayStr(), time, 'topics', status), JSON.stringify({ at: now.toISOString(), slot: 'topics', ...body }, null, 2), 'application/json')
+    .catch((e) => console.warn('[blog] 題材の実行の記録を残せませんでした', e))
+}
+
+// ─── 置き場所（Vercel Blob） ──────────────────────────────────────────────────
+
+/**
+ * 自動の題材の置き場所と補充（本番は vercelBlobOps、試験は memoryBlobOps）。
+ * client は記事を書くのと同じもの（app/api/cron/daily-post/route.ts で作る）
+ */
+export class AutoTopicStore implements TopicSource {
+  private readonly runId = randomUUID()
+  constructor(
+    private readonly ops: BlobOps,
+    private readonly opts: { client?: Anthropic; now?: () => Date; record?: boolean } = {},
+  ) {}
+
+  private now() {
+    return this.opts.now ? this.opts.now() : new Date()
+  }
+
+  /** ファイルの中身そのまま（壊れた行も含む）と ETag。無ければ空。JSON が壊れていれば投げる（上書きしない） */
+  private async readRaw(): Promise<{ topics: unknown[]; etag: string | null }> {
+    const head = await this.ops.head(TOPICS_STATE_PATH)
+    if (!head) return { topics: [], etag: null }
+    const raw = await this.ops.read(TOPICS_STATE_PATH, { fresh: true })
+    if (raw === null) return { topics: [], etag: null }
+    const j = JSON.parse(raw) as { topics?: unknown }
+    if (!Array.isArray(j.topics)) throw new Error(`${TOPICS_STATE_PATH} の形が違います（topics の配列が無い）`)
+    return { topics: j.topics, etag: head.etag }
+  }
+
+  async list(): Promise<AutoTopic[]> {
+    return (await this.readRaw()).topics.map(asAutoTopic).filter((t): t is AutoTopic => t !== null)
+  }
+
+  /** 題材を足す（既にある行は1つも消さない。同じ slug は足さない）。鍵を持っている間だけ呼ぶ */
+  private async save(add: AutoTopic[]): Promise<number> {
+    for (let i = 0; i < 3; i++) {
+      const { topics, etag } = await this.readRaw()
+      const have = new Set(topics.map((t) => (t && typeof t === 'object' ? (t as { slug?: unknown }).slug : undefined)))
+      const fresh = add.filter((t) => !have.has(t.slug))
+      const body = JSON.stringify({ version: 1, topics: [...topics, ...fresh] }, null, 2)
+      const r =
+        etag === null
+          ? await this.ops.create(TOPICS_STATE_PATH, body, 'application/json')
+          : await this.ops.replace(TOPICS_STATE_PATH, body, 'application/json', etag)
+      if (r === 'created' || r === 'replaced') return fresh.length
+    }
+    throw new Error(`${TOPICS_STATE_PATH} を書けませんでした（ほかの書き込みと重なりました）`)
+  }
+
+  private async takeLock(): Promise<boolean> {
+    const body = JSON.stringify({ runId: this.runId, startedAt: this.now().toISOString() })
+    if ((await this.ops.create(TOPICS_LOCK_PATH, body, 'application/json')) === 'created') return true
+    const held = await this.ops.head(TOPICS_LOCK_PATH)
+    if (!held) return (await this.ops.create(TOPICS_LOCK_PATH, body, 'application/json')) === 'created'
+    if (Date.now() - Date.parse(held.uploadedAt) < TOPICS_LOCK_STALE_MS) {
+      const raw = await this.ops.read(TOPICS_LOCK_PATH, { fresh: true }).catch(() => null)
+      return Boolean(raw?.includes(this.runId))
+    }
+    return (await this.ops.replace(TOPICS_LOCK_PATH, body, 'application/json', held.etag)) === 'replaced'
+  }
+
+  private async releaseLock() {
+    await this.ops
+      .remove(TOPICS_LOCK_PATH)
+      .catch((e) => console.warn('[blog] 題材の鍵を消せませんでした（15分たつと、次の実行が古い鍵として引き継ぎます）', e))
+  }
+
+  private async record(status: ReplenishOutcome['status'], body: Record<string, unknown>) {
+    if (this.opts.record === false) return
+    await recordTopicsRun(this.ops, status, body, this.now())
+  }
+
+  /** Claude に候補を出させる（記事を書くのと同じモデル・同じ client） */
+  private async ask(posts: PostMeta[], auto: AutoTopic[], avoid: string[]) {
+    const client = this.opts.client ?? new Anthropic()
+    const { system, user } = buildTopicPrompt({ posts, auto, avoid, today: todayStr(), n: CANDIDATES_PER_CALL })
+    const message = await client.messages.create({
+      model: MODEL,
+      max_tokens: TOPIC_MAX_TOKENS,
+      system,
+      messages: [{ role: 'user', content: user }],
+      output_config: { format: { type: 'json_schema', schema: TOPIC_SCHEMA } },
+    })
+    if (message.stop_reason === 'max_tokens') throw new Error('題材の応答が max_tokens で途中で切れました')
+    if (message.stop_reason === 'refusal') throw new Error('題材の依頼が断られました（refusal）')
+    const text = message.content.map((b) => (b.type === 'text' ? b.text : '')).join('')
+    return {
+      candidates: parseTopicsJson(text),
+      usage: { input_tokens: message.usage.input_tokens, output_tokens: message.usage.output_tokens },
+    }
+  }
+
+  /**
+   * Cron（slot=topics）：使っていない題材が threshold 本より少なければ補充する（API は maxCalls 回まで）。
+   * threshold 本以上なら API を呼ばずに見送る（記録は skipped）
+   */
+  async ensure(input: { posts: PostMeta[]; avoid: string[]; threshold?: number; maxCalls?: number; trigger?: string }) {
+    const threshold = input.threshold ?? TOPIC_THRESHOLD
+    const t0 = Date.now()
+    let unused: number
+    try {
+      unused = countUnusedTopics(
+        input.posts.map((p) => p.slug),
+        await this.list(),
+      )
+    } catch (err) {
+      // 題材のファイルが読めない・壊れている → 補充しない（上書きもしない）。記録だけ残す
+      const outcome: ReplenishOutcome = {
+        status: 'failed',
+        reason: `題材の一覧を読めませんでした：${errorMessage(err)}`,
+        added: 0,
+        rejected: 0,
+        unusedBefore: 0,
+        unusedAfter: 0,
+        calls: 0,
+        titles: [],
+      }
+      await this.record('failed', { trigger: input.trigger ?? 'cron', ...outcome, model: MODEL, seconds: (Date.now() - t0) / 1000 })
+      return outcome
+    }
+    if (unused >= threshold) {
+      const outcome: ReplenishOutcome = {
+        status: 'skipped',
+        reason: `使っていない題材が ${unused} 本あります（${threshold} 本以上）`,
+        added: 0,
+        rejected: 0,
+        unusedBefore: unused,
+        unusedAfter: unused,
+        calls: 0,
+        titles: [],
+      }
+      await this.record('skipped', { trigger: input.trigger ?? 'cron', ...outcome, threshold, model: MODEL, seconds: (Date.now() - t0) / 1000 })
+      return outcome
+    }
+    return this.replenish({
+      posts: input.posts,
+      avoid: input.avoid,
+      trigger: input.trigger ?? 'cron',
+      maxCalls: input.maxCalls ?? MAX_TOPIC_CALLS,
+      threshold,
+    })
+  }
+
+  async replenish(input: { posts: PostMeta[]; avoid: string[]; trigger: string; maxCalls: number; threshold: number }): Promise<ReplenishOutcome> {
+    const t0 = Date.now()
+    const slugs = input.posts.map((p) => p.slug)
+    const accepted: AutoTopic[] = []
+    const rejected: Rejected[] = []
+    const usage: { input_tokens: number; output_tokens: number }[] = []
+    let calls = 0
+    let unusedBefore = 0
+    let unusedAfter = 0
+    let status: ReplenishOutcome['status'] = 'failed'
+    let reason: string | undefined
+
+    let locked: boolean | Error
+    try {
+      locked = await this.takeLock()
+    } catch (err) {
+      locked = err instanceof Error ? err : new Error(String(err))
+    }
+    if (locked !== true) {
+      const outcome: ReplenishOutcome = {
+        status: locked === false ? 'skipped' : 'failed',
+        reason:
+          locked === false
+            ? 'ほかの実行が題材を補充しています（鍵 blog/locks/topics.json）'
+            : `題材の鍵を取れませんでした：${errorMessage(locked)}`,
+        added: 0,
+        rejected: 0,
+        unusedBefore: 0,
+        unusedAfter: 0,
+        calls: 0,
+        titles: [],
+      }
+      await this.record(outcome.status, { trigger: input.trigger, ...outcome, model: MODEL, seconds: (Date.now() - t0) / 1000 })
+      return outcome
+    }
+    try {
+      unusedBefore = countUnusedTopics(slugs, await this.list())
+      unusedAfter = unusedBefore
+      for (let i = 0; i < input.maxCalls; i++) {
+        if (i > 0 && unusedAfter >= input.threshold) break
+        const auto = await this.list()
+        calls++
+        const { candidates, usage: u } = await this.ask(input.posts, auto, input.avoid)
+        usage.push(u)
+        const v = validateCandidates(candidates, { posts: input.posts, auto, now: this.now() })
+        rejected.push(...v.rejected)
+        if (v.accepted.length) {
+          await this.save(v.accepted)
+          accepted.push(...v.accepted)
+        }
+        unusedAfter = countUnusedTopics(slugs, await this.list())
+      }
+      status = accepted.length ? 'added' : 'failed'
+      if (!accepted.length) reason = `候補 ${rejected.length} 件がすべて検査で落ちました`
+    } catch (err) {
+      status = accepted.length ? 'added' : 'failed'
+      reason = errorMessage(err)
+      console.error('[blog] 題材の補充に失敗しました', err)
+    } finally {
+      await this.releaseLock()
+    }
+    const outcome: ReplenishOutcome = {
+      status,
+      ...(reason ? { reason } : {}),
+      added: accepted.length,
+      rejected: rejected.length,
+      unusedBefore,
+      unusedAfter,
+      calls,
+      titles: accepted.map((t) => t.title),
+    }
+    await this.record(status, {
+      trigger: input.trigger,
+      ...outcome,
+      accepted: accepted.map((t) => ({ title: t.title, slug: t.slug, category: t.category, tags: t.tags, factsUsed: t.factsUsed, searchIntent: t.searchIntent })),
+      rejectedCandidates: rejected,
+      threshold: input.threshold,
+      diceThreshold: Number(DICE_THRESHOLD.toFixed(3)),
+      model: MODEL,
+      usage,
+      costUsd: costUsd(usage),
+      seconds: (Date.now() - t0) / 1000,
+    })
+    return outcome
+  }
+}
+
+/**
+ * その日に失敗した題材（記事の回の記録 blog/runs/<日付>/ の失敗と、試して落ちた題材）。その日はもう選ばない
+ */
+export async function failedTopicsToday(ops: BlobOps, date: string): Promise<string[]> {
+  const out = new Set<string>()
+  for (const e of await ops.list(`${RUNS_PREFIX}${date}/`)) {
+    const name = parseRunPath(e.pathname)
+    if (!name || name.slot === 'topics') continue
+    if (name.status === 'failed' && name.topicId) out.add(name.topicId)
+    if (name.status !== 'failed' && name.status !== 'published') continue
+    try {
+      const body = JSON.parse((await ops.read(e.pathname)) ?? '{}') as { attempts?: { ok?: unknown; topicId?: unknown }[] }
+      for (const a of body.attempts ?? []) if (a && a.ok === false && typeof a.topicId === 'string') out.add(a.topicId)
+    } catch {
+      // 読めない記録は飛ばす
+    }
+  }
+  return [...out]
+}
