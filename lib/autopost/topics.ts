@@ -11,11 +11,13 @@ import {
   TOPIC_THRESHOLD,
   countUnusedTopics,
   todayStr,
+  topicSeason,
   type AutoTopic,
   type PostMeta,
   type ReplenishOutcome,
   type TopicSource,
 } from './generate'
+import { fitsUseWindow, seasonPromptLine, useWindowMonths } from './season-guard'
 
 /**
  * 題材を自動で作る（2026-12-07 夕から。依頼者の指示「補充しなくても全てのページ完全自動で投稿されるようにして」）。
@@ -183,6 +185,12 @@ export const DICE_THRESHOLD = Math.min(maxPairDice(TOPICS.map((t) => t.title)) +
 
 // ─── 候補の検査 ───────────────────────────────────────────────────────────────
 
+/** 日本時間の日付（"YYYY-MM-DD"） */
+const jstDay = (d: Date) => new Date(d.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10)
+
+/** 今日作る題材が記事になりそうな期間（毎日 1 本使う前提：今日選べる未使用の数の日数あと〜その 45 日あと） */
+export const useWindowFor = (selectable: number) => ({ from: Math.max(0, selectable), to: Math.max(0, selectable) + 45 })
+
 export type Rejected = { title: string; slug: string; reasons: string[] }
 
 const isStr = (v: unknown): v is string => typeof v === 'string'
@@ -193,7 +201,7 @@ const isStrArr = (v: unknown): v is string[] => Array.isArray(v) && v.every(isSt
  */
 export function validateCandidates(
   candidates: unknown[],
-  ctx: { posts: PostMeta[]; auto: AutoTopic[]; now?: Date },
+  ctx: { posts: PostMeta[]; auto: AutoTopic[]; now?: Date; win?: { from?: number; to?: number } },
 ): { accepted: AutoTopic[]; rejected: Rejected[] } {
   const base = (ctx.now ?? new Date()).getTime()
   const categories = new Set(Object.keys(CATEGORY_NAMES))
@@ -251,6 +259,16 @@ export function validateCandidates(
     if (tags && tags[0] && OWNED_KEYWORDS.has(keywordKey(tags[0]))) reasons.push(`主キーワード「${tags[0]}」は固定ページが受け持つ語`)
     const ownedWord = tags && tags[0] ? tags[0].normalize('NFKC').match(PAGE_OWNED_WORDS) : null
     if (ownedWord) reasons.push(`主キーワード「${tags![0]}」に地域・シーン・ガイドのページが受け持つ語「${ownedWord[0]}」`)
+
+    // 季節：今日作る題材が記事になりそうな月（今日〜）に、題名・キーワードの季節が合わないものは落とす
+    if (title) {
+      const s = topicSeason({ title, tags: tags ?? [] })
+      const today = jstDay(ctx.now ?? new Date())
+      if (!fitsUseWindow(s.months, today, ctx.win)) {
+        const w = useWindowMonths(today, ctx.win)
+        reasons.push(`季節が合わない（${s.words.join('・')}：${s.months.join('・')}月。この題材は${w[0]}月〜${w[w.length - 1]}月ごろに記事になる）`)
+      }
+    }
 
     // 題名の似かた
     if (title) {
@@ -381,6 +399,8 @@ export function buildTopicPrompt(input: {
   today: string
   n: number
   retired?: { title: string; slug: string; reason: string }[]
+  /** 題材が記事になりそうな期間（今日からの日数）。無ければ既定（今日〜75 日あと） */
+  win?: { from?: number; to?: number }
 }) {
   const retired = input.retired ?? []
   const system = `あなたは${SITE.name}のブログの編集者です。${SITE.name}は${SITE.area}を主な対象エリアとする${SITE.business}サロンです。
@@ -403,7 +423,7 @@ ${FACTS.map((f) => `[${f.id}] ${f.text}`).join('\n')}
   症状やシーンのページと同じ悩みを扱うなら、ページが答えていない具体的な場面・切り口にする
 - 記事は、調べものをしている人の具体的な疑問に答える切り口にする（選び方／違い／目安／過ごし方／準備／続け方／よくある疑問 など）
 - 既にある題材・ページの言い換えより、まだどこにも無い切り口を優先する（例：暮らしの具体的な場面〈長時間の運転・大掃除・引っ越し・旅行の前後・夜勤明け・在宅ワークの日・家事や育児の合間〉と体の疲れ／
-  来店の前後の過ごし方の細部〈食事・入浴・水分・服装・施術のあとの予定の立て方〉／季節の一般的な体の話題〈寒暖差・乾燥・冷房・梅雨〉）。
+  来店の前後の過ごし方の細部〈食事・入浴・水分・服装・施術のあとの予定の立て方〉）。
   ほかの題材・ページの内容を元にしないと書けない題材は出さない
 - 傾向・人気・利用者の増減・評判など、事実に無い主張を題名に入れない
 - カテゴリを散らす：${CATEGORY_LIST}
@@ -427,6 +447,7 @@ JSON だけを出す：{"topics": [...]}。${input.n} 件。各件は
     `- ${t.title}（${t.slug}・${t.category}・${t.tags.join('／')}）`
 
   const user = `今日は ${input.today}（${season(input.today)}）です。新しい題材を ${input.n} 件考えてください。
+${seasonPromptLine(input.today, input.win)}
 
 ## これまでの題材（サロンが手で選んだもの。どれも記事になっています）
 ${TOPICS.map(line).join('\n')}
@@ -600,13 +621,13 @@ export class AutoTopicStore implements TopicSource {
     posts: PostMeta[],
     all: AutoTopic[],
     avoid: string[],
-    run: { deadlineMs: number; log: ClaudeCallLog[]; fallbacks: ModelFallback[] },
+    run: { deadlineMs: number; log: ClaudeCallLog[]; fallbacks: ModelFallback[]; win?: { from?: number; to?: number } },
   ) {
     const client = this.opts.client ?? new Anthropic()
     const auto = all.filter((t) => !isRetiredTopic(t.slug))
     const retired = all.filter((t) => isRetiredTopic(t.slug)).map((t) => ({ title: t.title, slug: t.slug, reason: RETIRED_AUTO_TOPICS[t.slug] }))
     const once = async (n: number) => {
-      const { body, previous } = topicRequests(buildTopicPrompt({ posts, auto, avoid, retired, today: todayStr(), n }))
+      const { body, previous } = topicRequests(buildTopicPrompt({ posts, auto, avoid, retired, today: todayStr(), n, win: run.win }))
       const r = await callClaude(client, {
         step: n === CANDIDATES_PER_CALL ? 'topics' : 'topics-half',
         body,
@@ -641,6 +662,7 @@ export class AutoTopicStore implements TopicSource {
       unused = countUnusedTopics(
         input.posts.map((p) => p.slug),
         await this.list(),
+        jstDay(this.now()),
       )
     } catch (err) {
       // 題材のファイルが読めない・壊れている → 補充しない（上書きもしない）。記録だけ残す
@@ -729,7 +751,7 @@ export class AutoTopicStore implements TopicSource {
       return outcome
     }
     try {
-      unusedBefore = countUnusedTopics(slugs, await this.list())
+      unusedBefore = countUnusedTopics(slugs, await this.list(), jstDay(this.now()))
       unusedAfter = unusedBefore
       for (let i = 0; i < input.maxCalls; i++) {
         if (i > 0 && unusedAfter >= input.threshold) break
@@ -742,17 +764,18 @@ export class AutoTopicStore implements TopicSource {
           break
         }
         const all = await this.listAll() // 使わないことにした題材とも重ねない
+        const win = useWindowFor(unusedAfter) // いま今日選べる未使用の数から、記事になりそうな期間
         calls++
         const c0 = Date.now()
-        const candidates = await this.ask(input.posts, all, input.avoid, { deadlineMs, log, fallbacks })
+        const candidates = await this.ask(input.posts, all, input.avoid, { deadlineMs, log, fallbacks, win })
         longestMs = Math.max(longestMs, Date.now() - c0)
-        const v = validateCandidates(candidates, { posts: input.posts, auto: all, now: this.now() })
+        const v = validateCandidates(candidates, { posts: input.posts, auto: all, now: this.now(), win })
         rejected.push(...v.rejected)
         if (v.accepted.length) {
           await this.save(v.accepted)
           accepted.push(...v.accepted)
         }
-        unusedAfter = countUnusedTopics(slugs, await this.list())
+        unusedAfter = countUnusedTopics(slugs, await this.list(), jstDay(this.now()))
       }
       status = accepted.length ? 'added' : 'failed'
       if (!accepted.length) {

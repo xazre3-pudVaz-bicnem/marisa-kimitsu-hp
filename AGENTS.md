@@ -24,4 +24,5 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - 記事を並べる所（トップの新着・/blog・カテゴリ・関連記事・sitemap.xml）は必ず `lib/blog.ts` の async の関数を使う（content/blog だけを読まない）
 - 公開の URL は `lib/constants.ts` の `SITE_URL`（Vercel の `NEXT_PUBLIC_SITE_URL`＝https://www.momihogushi-marisa.jp）。URL を直書きしない。`/news` は `/blog` へ 308（WordPress は外した）
 - 手で動かす：`vercel crons run /api/cron/daily-post`・`vercel crons run "/api/cron/daily-post?slot=topics"`。記録は Blob の `blog/runs/<日付>/`（Vercel → Storage → marisa-kimitsu-hp-blog → Browse）
+- 季節（第4回）：季節の語を持つ題材（梅雨・夏・冬 など）は、その季節の 14 日前から選ばれ、補充の数にも入る。季節の外の題材は使わないことにはしない（`lib/autopost/season-guard.ts`。詳しくは README.md）。
 - 止める：`vercel.json` の `crons` を消して再デプロイ（または Vercel → Settings → Cron Jobs で無効に）。詳しくは README.md の「ブログの自動投稿」

@@ -23,6 +23,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk'
 import matter from 'gray-matter'
+import { inSeason, seasonOf } from './season-guard'
 import { callClaude, sumCost, sumUsage, type ClaudeCallLog, type ClaudeUsage, type ModelFallback } from './claude'
 
 /** 記事を書くモデル（2026-12-07 夜から。前は claude-sonnet-4-6） */
@@ -309,9 +310,10 @@ export const TOPICS: Topic[] = [
  * 題材を選ぶ。手の題材（TOPICS）で未使用のものを先に（選び方はもとのまま：記事の少ないカテゴリから）、
  * 無ければ自動の題材で未使用のものを古い順に。avoid（その日に失敗した題材）は選ばない。何も無ければ null
  */
-export function pickTopic(existingSlugs: string[], autoTopics: AutoTopic[] = [], avoid: string[] = []): Topic | null {
+export function pickTopic(existingSlugs: string[], autoTopics: AutoTopic[] = [], avoid: string[] = [], today: string = todayStr()): Topic | null {
   const skip = new Set(avoid)
-  const available = TOPICS.filter((t) => !existingSlugs.includes(t.slug) && !skip.has(t.slug))
+  // 季節が合わない題材は、その日は選ばない（使わないことにはしない。季節が来たら選ぶ。古い順の中の位置もそのまま）
+  const available = TOPICS.filter((t) => !existingSlugs.includes(t.slug) && !skip.has(t.slug) && topicInSeason(t, today))
 
   if (available.length > 0) {
     // カテゴリをバランス良く選ぶ
@@ -336,14 +338,28 @@ export function pickTopic(existingSlugs: string[], autoTopics: AutoTopic[] = [],
   const next = autoTopics
     .map((t, i) => ({ t, i }))
     .sort((a, b) => a.t.createdAt.localeCompare(b.t.createdAt) || a.i - b.i)
-    .find(({ t }) => !used.has(t.slug) && !skip.has(t.slug))
+    .find(({ t }) => !used.has(t.slug) && !skip.has(t.slug) && topicInSeason(t, today))
   return next ? next.t : null
 }
 
-/** 使っていない題材の数（手の題材＋自動の題材。題材の補充の目安） */
-export function countUnusedTopics(existingSlugs: string[], autoTopics: AutoTopic[]): number {
+/** 題名と検索語から読んだ季節（季節の語・地名などの除外は season-guard.ts） */
+export const topicSeason = (t: { title: string; tags: string[] }) => seasonOf([t.title, ...t.tags].join(' '))
+
+/** その日に記事にしてよい題材か（季節の語が無ければいつでも）。2026-12-07 夜の第4回から */
+export const topicInSeason = (t: { title: string; tags: string[] }, today: string) => inSeason(topicSeason(t).months, today)
+
+/** 使っていないが、今日は季節が合わなくて選ばれない題材（実行の記録・点検用） */
+export function seasonDeferredTopics(existingSlugs: string[], autoTopics: AutoTopic[], today: string = todayStr()): Topic[] {
   const used = new Set(existingSlugs)
-  return TOPICS.filter((t) => !used.has(t.slug)).length + autoTopics.filter((t) => !used.has(t.slug)).length
+  return [...TOPICS, ...autoTopics].filter((t) => !used.has(t.slug) && !topicInSeason(t, today))
+}
+
+/** 使っていない題材の数（手の題材＋自動の題材。題材の補充の目安） */
+export function countUnusedTopics(existingSlugs: string[], autoTopics: AutoTopic[], today: string = todayStr()): number {
+  const used = new Set(existingSlugs)
+  // 今日選べるものだけ数える（季節の外の題材で埋まって補充が止まらないように）
+  const ok = (t: { title: string; tags: string[]; slug: string }) => !used.has(t.slug) && topicInSeason(t, today)
+  return TOPICS.filter(ok).length + autoTopics.filter(ok).length
 }
 
 export function todayStr(): string {
@@ -528,6 +544,9 @@ export type RunResult = {
   attempts?: Attempt[]
   /** 題材が無くて、その場で補充したとき */
   replenish?: ReplenishOutcome
+  /** 使っていないが、その日は季節が合わなくて選ばなかった題材（件数と先頭 5 件の題名。使わないことにはしていない） */
+  seasonDeferred?: number
+  seasonDeferredTitles?: string[]
   /** 記事の API の呼び出し（2026-12-07 夜から：手順・モデル・stop_reason・トークン・費用の目安。題材の補充の分は題材の記録に） */
   calls?: ClaudeCallLog[]
   usage?: ClaudeUsage
@@ -580,8 +599,11 @@ export async function runDailyPost(opts: {
   // 記事の API の呼び出しと安全網（実行の記録に残す）
   const calls: ClaudeCallLog[] = []
   const fallbacks: ModelFallback[] = []
+  // その日は季節が合わなくて選ばなかった題材の題名（記録用）
+  let deferredTitles: string[] = []
   const done = (r: Omit<RunResult, 'model' | 'durationMs'>): RunResult => ({
     ...r,
+    ...(deferredTitles.length ? { seasonDeferred: deferredTitles.length, seasonDeferredTitles: deferredTitles.slice(0, 5) } : {}),
     // 最後に答えたモデル（安全網で前のモデルが書いた回は claude-sonnet-4-6）。API を呼ばなかった回は MODEL
     model: calls.length ? calls[calls.length - 1].model : MODEL,
     durationMs: now() - started,
@@ -634,7 +656,8 @@ export async function runDailyPost(opts: {
         }
       }
       let autoTopics = opts.topics ? await opts.topics.list() : []
-      let topic = pickTopic(existingSlugs, autoTopics, avoid)
+      let topic = pickTopic(existingSlugs, autoTopics, avoid, today)
+      deferredTitles = seasonDeferredTopics(existingSlugs, autoTopics, today).map((t) => t.title)
       if (!topic && opts.topics && !replenish) {
         // 題材が無い → その場で1回だけ補充する（記録は blog/runs/<日付>/<時刻>-topics-<結果>.json）。記事を書く時間は残す
         replenish = await opts.topics.replenish({
@@ -646,7 +669,8 @@ export async function runDailyPost(opts: {
           timeoutMs: Math.min(TOPIC_INLINE_BUDGET_MS, budget - (now() - started) - WRITE_RESERVE_MS),
         })
         autoTopics = await opts.topics.list()
-        topic = pickTopic(existingSlugs, autoTopics, avoid)
+        topic = pickTopic(existingSlugs, autoTopics, avoid, today)
+        deferredTitles = seasonDeferredTopics(existingSlugs, autoTopics, today).map((t) => t.title)
       }
       if (!topic) {
         if (attempts.length === 0) {
