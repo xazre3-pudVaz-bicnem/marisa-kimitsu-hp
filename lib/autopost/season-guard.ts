@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/rules-of-hooks -- useWindowMonths は React のフックではない（関数名が use で始まるだけ） */
 // season-guard.ts — 題材の季節を言葉から読み、「記事にする日」「題材を作る日」に合うかを確かめる。
 // 依存なし・純粋な関数だけ。日付はどれも日本時間の "YYYY-MM-DD"。
 //

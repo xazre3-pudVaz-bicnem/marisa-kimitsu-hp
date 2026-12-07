@@ -189,7 +189,7 @@ export const DICE_THRESHOLD = Math.min(maxPairDice(TOPICS.map((t) => t.title)) +
 const jstDay = (d: Date) => new Date(d.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10)
 
 /** 今日作る題材が記事になりそうな期間（毎日 1 本使う前提：今日選べる未使用の数の日数あと〜その 45 日あと） */
-export const useWindowFor = (selectable: number) => ({ from: Math.max(0, selectable), to: Math.max(0, selectable) + 45 })
+export const windowFor = (selectable: number) => ({ from: Math.max(0, selectable), to: Math.max(0, selectable) + 45 })
 
 export type Rejected = { title: string; slug: string; reasons: string[] }
 
@@ -764,7 +764,7 @@ export class AutoTopicStore implements TopicSource {
           break
         }
         const all = await this.listAll() // 使わないことにした題材とも重ねない
-        const win = useWindowFor(unusedAfter) // いま今日選べる未使用の数から、記事になりそうな期間
+        const win = windowFor(unusedAfter) // いま今日選べる未使用の数から、記事になりそうな期間
         calls++
         const c0 = Date.now()
         const candidates = await this.ask(input.posts, all, input.avoid, { deadlineMs, log, fallbacks, win })
