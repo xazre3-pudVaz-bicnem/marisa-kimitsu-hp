@@ -71,12 +71,12 @@ export function parsePostFile(raw: string, fileName: string): BlogPost | null {
  */
 export function readLocalPosts(dir: string = POSTS_DIR): BlogPost[] {
   const guard = dir === POSTS_DIR && Boolean(process.env.VERCEL) && process.env.NODE_ENV === 'production'
-  if (!fs.existsSync(dir)) {
+  if (!fs.existsSync(/* turbopackIgnore: true */ dir)) {
     if (guard) throw new Error(`[blog] content/blog が見つかりません（${dir}）。関数に同梱されていない可能性があります`)
     return []
   }
   const files = fs
-    .readdirSync(dir)
+    .readdirSync(/* turbopackIgnore: true */ dir)
     .filter((f) => f.endsWith('.md'))
     .sort()
     .reverse()
@@ -86,7 +86,7 @@ export function readLocalPosts(dir: string = POSTS_DIR): BlogPost[] {
   const posts: BlogPost[] = []
   for (const file of files) {
     try {
-      const post = parsePostFile(fs.readFileSync(path.join(dir, file), 'utf-8'), file)
+      const post = parsePostFile(fs.readFileSync(path.join(/* turbopackIgnore: true */ dir, file), 'utf-8'), file)
       if (post) posts.push(post)
     } catch {
       // skip malformed files

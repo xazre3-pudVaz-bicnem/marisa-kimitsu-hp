@@ -16,13 +16,13 @@ const toPostMeta = (p: PostMeta): PostMeta => ({ slug: p.slug, title: p.title, t
 /** その日（日本時間）の content/blog の記事（12/5 までの自動投稿。前付けの date か、ファイル名の先頭の日付で見る） */
 function todaysLocalPost(today: string, dir?: string): { slug: string; title: string } | null {
   const target = dir ?? path.join(process.cwd(), 'content/blog')
-  if (!fs.existsSync(target)) {
+  if (!fs.existsSync(/* turbopackIgnore: true */ target)) {
     readLocalPosts(target) // 本番の関数の中でフォルダーが無ければ投げる（二重投稿の確かめを素通りさせない）
     return null
   }
-  const named = fs.readdirSync(target).find((f) => f.startsWith(`${today}-`) && f.endsWith('.md'))
+  const named = fs.readdirSync(/* turbopackIgnore: true */ target).find((f) => f.startsWith(`${today}-`) && f.endsWith('.md'))
   if (named) {
-    const post = parsePostFile(fs.readFileSync(path.join(target, named), 'utf-8'), named)
+    const post = parsePostFile(fs.readFileSync(path.join(/* turbopackIgnore: true */ target, named), 'utf-8'), named)
     return { slug: post?.slug ?? named.replace(/\.md$/, ''), title: post?.title ?? '' }
   }
   const dated = readLocalPosts(target).find((p) => p.date === today)
@@ -54,8 +54,8 @@ export class FileStore implements PostStore {
 
   async save(_ref: string, { today, topic, body }: { today: string; topic: Topic; body: string }) {
     const filename = `${today}-${topic.slug}.md`
-    if (!fs.existsSync(this.dir)) fs.mkdirSync(this.dir, { recursive: true })
-    fs.writeFileSync(path.join(this.dir, filename), buildPostFile(topic, body, today), 'utf-8')
+    if (!fs.existsSync(/* turbopackIgnore: true */ this.dir)) fs.mkdirSync(/* turbopackIgnore: true */ this.dir, { recursive: true })
+    fs.writeFileSync(path.join(/* turbopackIgnore: true */ this.dir, filename), buildPostFile(topic, body, today), 'utf-8')
     return { slug: topic.slug, path: `content/blog/${filename}` }
   }
 
