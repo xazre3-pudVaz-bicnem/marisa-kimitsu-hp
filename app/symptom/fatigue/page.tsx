@@ -1,527 +1,318 @@
 ﻿import type { Metadata } from 'next'
-import Link from 'next/link'
 import Image from 'next/image'
+import Link from 'next/link'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import SectionHeader from '@/components/ui/SectionHeader'
 import ReserveButton from '@/components/ui/ReserveButton'
-import { HPB_URL, BMERIT_URL, LINE_URL, SITE_URL } from '@/lib/constants'
+import CourseCards from '@/components/sections/CourseCards'
+import BookingPanel from '@/components/sections/BookingPanel'
+import JsonLd from '@/components/seo/JsonLd'
+import { BMERIT_URL, SHOP_INFO } from '@/lib/constants'
+import { courseById, yen } from '@/data/menu'
+import { faqSchema } from '@/lib/schema'
+
+/*
+ * 場面から選ぶ：全身をほぐしたい日（URL は前のページのまま）。計70分・計100分・120分の選び方。
+ * 体の変化や結果はうたわない（docs/content-rules.md）。分数・予約の枠・料金は data/menu.ts から読む
+ */
+
+const PATH = '/symptom/fatigue'
+
+const body70 = courseById('body-70')
+const body100 = courseById('body-100')
+const body120 = courseById('body-120')
+const headset90 = courseById('headset-90')
+const footset90 = courseById('footset-90')
+
+const TITLE = '全身をほぐしたい日のもみほぐし｜MARISA 君津店'
+const DESCRIPTION = `首・肩・背中・腰・脚まで、全身をひととおりほぐすコースの選び方。計${body70.minutes}分・計${body100.minutes}分と、${body120.minutes}分 ${yen(body120.price)}のロングコース。営業${SHOP_INFO.hours}・当日予約可。`
 
 export const metadata: Metadata = {
-  title: '君津の全身疲労ケア・もみほぐし｜MARISA 君津店',
-  description:
-    '君津市で全身の疲れでお悩みの方へ。MARISA 君津店の全身もみほぐし90分・120分で、溜まった疲れをまるごとケア。90分¥6,400〜。セットコースも人気。当日予約OK・夜0時まで営業。',
-  keywords: ['君津 全身疲労', '君津 疲れ もみほぐし', '君津 マッサージ 疲労回復', '君津 全身ケア', '君津 リラクゼーション'],
+  title: TITLE,
+  description: DESCRIPTION,
+  keywords: ['全身 もみほぐし 君津', 'もみほぐし 120分', 'もみほぐし 100分', '全身 ほぐす', 'ロングコース もみほぐし'],
   openGraph: {
-    title: '君津の全身疲労ケア・もみほぐし｜MARISA 君津店',
-    description: '君津市で全身の疲れでお悩みの方へ。MARISA 君津店の全身もみほぐし90分・120分で、溜まった疲れをまるごとケア。90分¥6,400〜。当日予約OK・夜0時まで営業。',
+    siteName: SHOP_INFO.name,
+    title: TITLE,
+    description: DESCRIPTION,
+    url: PATH,
     images: [{ url: '/og-image.jpg', width: 1200, height: 630 }],
     locale: 'ja_JP',
     type: 'website',
   },
   twitter: { card: 'summary_large_image' },
-  alternates: { canonical: `${SITE_URL}/symptom/fatigue` },
+  alternates: { canonical: PATH },
 }
 
-const faqSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: [
-    {
-      '@type': 'Question',
-      name: '全身疲労には何分のコースが向いていますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: '全身の疲れには「もみほぐし60分（¥4,500/70分計）」または「90分（¥6,400/100分計）」がおすすめです。60分は全身をバランスよくほぐせる定番コースです。疲れが特に深い方、全身をじっくりほぐしたい方には90分をおすすめします。足の疲れも気になる方には足つぼセット（60分¥5,500〜）もご検討ください。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '定期的に通いたいのですが、おすすめの頻度は？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: '全身疲労のケアは2〜4週間に1回が目安です。慢性的な疲れを感じている方は最初の数回を2週間ペースで来店されると体の緊張が整いやすくなります。体の状態が安定してきたら月1回ペースに移行される方も多いです。定期的なメンテナンスとして継続ご利用いただくことで、疲れが慢性化しにくい体を保ちやすくなります。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '90分と120分の違いは何ですか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'もみほぐし90分（¥6,400/100分計）は首・肩・背中・腰・脚まで全身を時間をかけてほぐすコースです。もみほぐし120分（¥8,400）はさらに余裕を持って全身をじっくりほぐせる最上位コース。久しぶりのケア、たっぷり時間を使いたい方、「全身まんべんなく丁寧にほぐしたい」という方には120分がおすすめです。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '疲労回復のためにもみほぐしを活用するにはどうすればいいですか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: '定期的なご来店（2〜4週間に1回）が最も効果的な活用方法です。症状が出てからケアするより、定期メンテナンスとして継続することで疲れが蓄積しにくくなります。施術後は水分をしっかり摂り、当日の激しい運動は控えてゆっくりお休みいただくと、リラックス感が持続しやすくなります。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: 'セットコースとはどのようなものですか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'セットコースはもみほぐしに足つぼまたはヘッドケアを組み合わせたコースです。足つぼセット（60分¥5,500〜）はもみほぐし＋足つぼで体の上から下まで一度にケアできます。ヘッドセット（60分¥5,400〜）はもみほぐし＋ヘッドケアの組み合わせです。全身の疲れに加えて足や頭の疲れも気になる方に人気のコースです。',
-      },
-    },
-  ],
-}
+const facts = [`営業 ${SHOP_INFO.hours}`, '当日予約可', SHOP_INFO.parking]
 
-const symptoms = [
+const scenes = [
   {
-    title: 'どこかが特にではなく全体的に疲れている',
-    desc: '「肩がひどい」「腰が特につらい」というよりも、「全体的に疲れている」「体全体が重だるい」という感覚を覚える方に、もみほぐしの全身ケアは特に向いています。全身の筋肉の緊張を部位ごとにほぐすことで、体全体のだるさをやわらげるサポートをします。',
+    title: '1週間の終わり',
+    desc: '金曜の夜や、休みの前の日。長めのコースで、ゆっくり時間をとりたい日に。',
   },
   {
-    title: '朝起きてもだるい・寝ても疲れが取れない',
-    desc: '一晩眠ったのに翌朝まだ疲れている、という状態は慢性疲労のサインです。体の疲れが睡眠だけでは回復しきれなくなっている可能性があります。もみほぐしで筋肉の緊張をほぐし体の回復をサポートすることで、翌朝の体の軽さが変わる方も多いです。',
+    title: 'どこを、と決められない日',
+    desc: '肩も腰も脚も、と思う日に。全身をひととおりほぐすところから始めます。',
   },
   {
-    title: '仕事が終わった後ぐったりする',
-    desc: '仕事終わりに「ぐったりしてもう何もしたくない」という状態が続いている場合、体の疲れが限界に近づいているサインです。仕事帰りにMARISAでほぐしてからお帰りいただくことで、帰宅後の過ごし方が変わる方も多くいらっしゃいます。',
+    title: 'まとまった時間がとれた休日',
+    desc: `予定のない休日に。${body120.minutes}分のコースで、時間を気にせず過ごす選び方も。`,
   },
   {
-    title: '休日に出かける気力がない',
-    desc: '「休日なのに体がだるくて動けない」「せっかくの休みなのに体を休めるだけで終わってしまう」——これは体の疲れが週をまたいで持ち越されているサインです。定期的なもみほぐしで平日の疲れをリセットすることで、休日を元気に過ごしやすくなります。',
-  },
-  {
-    title: '疲れが翌日まで持ち越しになっている',
-    desc: '「月曜日からすでに体が重い」「先週の疲れが抜けていない」という状態は、体の回復が追いついていないサインです。特に仕事の忙しい時期・繁忙期は疲れの持ち越しが起きやすく、定期的なケアが特に大切になる時期です。',
+    title: '忙しい時期がひと段落した日',
+    desc: '繁忙期や行事の準備が終わった日に。自分のための時間を取り戻したい日に。',
   },
 ]
 
-const kimitsuScenes = [
+const areas = [
+  { name: '首・肩', desc: '首の付け根から肩、肩甲骨のまわりへ。' },
+  { name: '背中・腰', desc: '背骨の両わきから腰へ。手のひらや前腕で。' },
+  { name: '脚', desc: '太ももの裏から、ふくらはぎへ。' },
+  { name: '腕', desc: '仰向けのとき、腕を持ちながらほぐすことがあります。' },
+]
+
+const steps = [
   {
-    title: '工場・建設現場での肉体的な仕事',
-    desc: '君津市周辺には大型の工場・建設現場が多く、肉体的な仕事による全身疲労を感じている方が多くご来店されます。仕事終わりの全身のだるさ・疲れを翌日に持ち越さないためのケアとして利用される方が多いです。',
+    title: 'その日の過ごし方と、強さの好みをうかがいます',
+    desc: 'デスクワーク、立ち仕事、運転など。わかる範囲で教えてください。時間の配分の参考にします。',
   },
   {
-    title: '育児や家事の疲れ',
-    desc: '育児・家事は見えにくい「仕事」ですが、体への負担は大きいです。赤ちゃんや幼い子供の世話、家事全般をこなしながら自分のケアをする時間がなかった方に、ゆっくり過ごせる時間としてご利用いただいています。',
+    title: 'お着替え',
+    desc: 'お着替えを用意しています。荷物は少なめで大丈夫です。',
   },
   {
-    title: '長時間残業・繁忙期の疲れ',
-    desc: '仕事の繁忙期・長時間残業が続く時期は体の疲れが一気に蓄積します。「今週は特に疲れた」というタイミングでの来店や、繁忙期前後の定期ケアとしてご活用いただいています。',
+    title: 'うつ伏せで、背中側をひととおり',
+    desc: '首・肩・背中・腰、そして脚へ。うつ伏せで、背中側を順にほぐします。',
   },
   {
-    title: '季節の変わり目の体のだるさ',
-    desc: '春・秋の季節の変わり目は自律神経のバランスが乱れやすく、体がだるくなりやすい時期です。気温の変化に体が対応しきれずに疲れが溜まりやすいこの時期に、定期的なほぐしでリセットすることをおすすめします。',
+    title: '仰向けで、腕と首すじを',
+    desc: '仰向けになり、腕や肩、首すじをほぐすこともあります。',
+  },
+  {
+    title: '10分を、いちばんほぐしたい部位に',
+    desc: '計70分・計100分の10分は、全身のなかで、いちばんほぐしたい部位に。決まっていなければ、その場で相談して決めましょう。',
   },
 ]
 
-const menuItems = [
+const faqs: { q: string; a: string }[] = [
   {
-    category: 'Body Care',
-    name: 'もみほぐし 60分',
-    desc: '全身をバランスよくほぐす定番コース。首・肩・背中・腰・脚を一通りケアできます。全身疲労のベースケアとして最もご利用の多い時間です。',
-    price: '¥4,500（70分計）',
-    href: '/menu/body-care',
+    q: '全身のコースで、ほぐさない部位を選べますか？',
+    a: '選べます。触れてほしくない部位や、今日は外したい部位があれば、はじめにお伝えください。その分の時間は、ほかの部位にあてます。',
   },
   {
-    category: 'Full Body',
-    name: 'もみほぐし 90分・120分',
-    desc: '全身をじっくりほぐしたい方に。疲れが深い方・久しぶりのケアの方・「全部まとめてほぐしたい」方に特におすすめです。90分は100分計、120分はたっぷり時間をかけたプレミアムケア。',
-    price: '90分 ¥6,400（100分計）/ 120分 ¥8,400',
-    href: '/menu/body-care',
+    q: '全身のコースでも、1か所を重点的にほぐしてもらえますか？',
+    a: `はい。計${body70.minutes}分・計${body100.minutes}分なら、サービスの10分をその部位にあてられます。${body120.minutes}分のコースでも、重点的にほぐしたい部位をはじめにお伝えください。`,
   },
   {
-    category: 'Foot Set',
-    name: '足つぼセットコース',
-    desc: 'もみほぐし＋足つぼの組み合わせ。全身の疲れに加えて足のだるさ・むくみも気になる方に。体の上から下まで一度にまとめてケアできます。',
-    price: '60分 ¥5,500 / 90分 ¥6,900 / 120分 ¥8,900',
-    href: '/menu/set',
+    q: '全身のもみほぐしと、ヘッドセット・足つぼセットは、どう選べばいいですか？',
+    a: `全身のもみほぐしだけなら、計${body70.minutes}分・計${body100.minutes}分・${body120.minutes}分から。頭のケアも受けたい日は、${headset90.name}（${headset90.breakdown}）。足裏も受けたい日は、${footset90.name}（${footset90.breakdown}）があります。`,
   },
   {
-    category: 'Head Set',
-    name: 'ヘッドセットコース',
-    desc: 'もみほぐし＋ヘッドケアの組み合わせ。全身疲労に加えて頭の重さ・眼精疲労も気になる方に。全身と頭をまとめてリセットしたい方に人気のコースです。',
-    price: '60分 ¥5,400 / 90分 ¥6,700 / 120分 ¥8,700',
-    href: '/menu/set',
+    q: '夜に長いコースを受けたいときは？',
+    a: `営業は${SHOP_INFO.hours}です。長いコースを受けられる時間と空き状況は、公式WEB予約の画面でご確認ください。わからないときは、お電話でおたずねください。`,
   },
 ]
 
-const courseGuide = [
-  {
-    time: '60分（¥4,500/70分計）',
-    target: '全身をバランスよくほぐしたい方',
-    detail: '首・肩・背中・腰・脚を一通りほぐせる定番コース。定期メンテナンスとして最も人気。',
-  },
-  {
-    time: '90分（¥6,400/100分計）',
-    target: '疲れが深い方・全身をじっくりほぐしたい方',
-    detail: '全身をたっぷり時間をかけてほぐせるコース。慢性的な疲れ・繁忙期後のリセットに。',
-  },
-  {
-    time: '120分（¥8,400）',
-    target: 'たっぷり時間を使ってリセットしたい方',
-    detail: '全身を丁寧にじっくりほぐす最上位コース。久しぶりのケア・自分へのご褒美に。',
-  },
-  {
-    time: '足つぼセット90分（¥6,900）',
-    target: '全身と足の疲れをまとめてリセットしたい方',
-    detail: 'もみほぐし＋足つぼのセット。全身疲労と足のだるさ両方ある方に特に人気。',
-  },
+const related = [
+  { href: '/menu/body-care', label: 'もみほぐしのメニュー', desc: '時間ごとの料金と、10分のサービスについて。' },
+  { href: '/menu/set', label: 'ヘッドセット・足つぼセット', desc: '全身に、頭や足裏のケアを組み合わせる。' },
+  { href: '/scene/holiday', label: '休日にゆっくり', desc: 'まとまった時間がとれる日の使い方。' },
+  { href: '/scene/night', label: '夜遅くに受けるなら', desc: '遅い時間に受けられるコースの目安。' },
+  { href: '/guide/frequency', label: '通う間隔の考え方', desc: '次に来る日の決め方について。' },
+  { href: '/guide/course-selection', label: 'コースの選び方', desc: '時間と、ほぐす範囲から選ぶ考え方。' },
 ]
 
-const targets = [
-  '仕事帰りに全身の疲れをリセットしたい方',
-  '週末にまとめてケアして一週間乗り切りたい方',
-  '慢性的な疲れで体がずっとだるい方',
-  '肩・腰・足など全身が凝っている方',
-  '自分へのご褒美にリラクゼーションを楽しみたい方',
-  '睡眠の質を上げたい・よく眠れない方',
-  '体のだるさで集中力が続かない方',
-  '定期的に体のメンテナンスをしたい方',
-]
-
-const faqs = [
-  {
-    q: '全身疲労には何分のコースが向いていますか？',
-    a: '全身疲労には「もみほぐし60分（¥4,500/70分計）」または「90分（¥6,400/100分計）」がおすすめです。60分は全身をバランスよくほぐせる定番コース。疲れが特に深い方やじっくりほぐしたい方には90分をおすすめします。足の疲れも気になる方には足つぼセット（60分¥5,500〜）をご検討ください。',
-  },
-  {
-    q: '定期的に通いたいのですが、おすすめの頻度は？',
-    a: '全身疲労のケアは2〜4週間に1回が目安です。慢性的な疲れを感じている方は最初の数回を2週間ペースで来店されると体の緊張が整いやすくなります。体の状態が安定してきたら月1回ペースに移行される方も多いです。定期的なメンテナンスとして継続ご利用いただくことで、疲れが慢性化しにくい体を保ちやすくなります。',
-  },
-  {
-    q: '90分と120分の違いは何ですか？',
-    a: 'もみほぐし90分（¥6,400/100分計）は首・肩・背中・腰・脚まで全身をしっかりほぐせるコースです。もみほぐし120分（¥8,400）はさらに余裕を持って全身をじっくりほぐせる最上位コースで、各部位により時間をかけてほぐします。久しぶりのケア・「全身まんべんなく丁寧にほぐしてほしい」という方には120分がおすすめです。',
-  },
-  {
-    q: '疲労回復のためにもみほぐしを活用するにはどうすればいいですか？',
-    a: '定期的なご来店（2〜4週間に1回）が最も効果的な活用方法です。症状が出てからのケアより、定期メンテナンスとして継続することで疲れが蓄積しにくくなります。施術後は水分をしっかり摂り、当日の激しい運動は控えてゆっくりお休みいただくと、リラックス感が持続しやすくなります。',
-  },
-  {
-    q: 'セットコースとはどのようなものですか？',
-    a: 'セットコースはもみほぐしに足つぼまたはヘッドケアを組み合わせたコースです。足つぼセット（60分¥5,500〜）はもみほぐし＋足つぼで体の上から下まで一度にケアできます。ヘッドセット（60分¥5,400〜）はもみほぐし＋ヘッドケアの組み合わせです。全身疲労に加えて足や頭の疲れも気になる方に特に人気です。',
-  },
-]
-
-const flowSteps = [
-  { step: '01', title: '予約', desc: '公式WEB・ホットペッパービューティー・お電話でご予約ください。当日予約も受け付けています。夕方以降は混み合いやすいため事前予約がおすすめです。' },
-  { step: '02', title: '受付・ヒアリング', desc: '来店後、カウンセリングシートへご記入いただきます。全身の状態・特に気になる部位を確認します。' },
-  { step: '03', title: 'カウンセリング', desc: '担当スタッフが全身の疲れの状態・気になる部位・圧の好みを確認します。「今日は全身まんべんなく」「腰を特に重点的に」など、その日のご要望をお聞きします。' },
-  { step: '04', title: '施術', desc: '専用ベッドで首・肩・背中・腰・脚と全身をほぐします。うつ伏せ→仰向けの体位変換で全身をバランスよくケアします。' },
-  { step: '05', title: 'お会計・次回予約', desc: '施術後、お会計をしていただきます。次回の定期予約もその場で承ります。' },
-]
-
-export default function FatiguePage() {
+export default function FullBodyPage() {
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
-      />
-
-      {/* ===== Page Header ===== */}
+      {/* ===== ヒーロー ===== */}
       <div className="bg-sand-100 pt-28 pb-12 lg:pt-36 lg:pb-16">
         <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <Breadcrumb
-            items={[
-              { label: 'お悩み別', href: '/symptom' },
-              { label: '全身疲労' },
-            ]}
-          />
-          <div className="mt-4">
-            <p className="font-en text-xs tracking-widest uppercase text-brown-400 mb-3">Body Fatigue</p>
-            <h1 className="text-3xl lg:text-4xl font-light tracking-wide text-stone-800">
-              全身の疲れを、もみほぐしでまるごとリセットする
+          <Breadcrumb items={[{ label: '部位・場面から選ぶ', href: '/symptom' }, { label: '全身をほぐしたい日' }]} />
+          <div className="mt-4 max-w-3xl">
+            <p className="font-en text-xs tracking-widest uppercase text-brown-400 mb-3">Full Body</p>
+            <h1 className="text-3xl lg:text-4xl font-light tracking-wide text-stone-800 leading-snug">
+              全身をほぐしたい日は、{body70.minutes}分・{body100.minutes}分・{body120.minutes}分から
             </h1>
-            <p className="mt-4 text-stone-700 text-sm leading-loose max-w-2xl">
-              「体がずっとだるい」「一晩寝ても疲れが取れない」「全身がなんとなく重い」——そのような全身疲労を感じている方に、MARISAのもみほぐしで全身をほぐし、体のだるさをやわらげるサポートをします。君津で仕事帰りにも通えるリラクゼーションサロンです。
+            <p className="mt-5 text-stone-700 text-sm leading-loose">
+              どこか1か所ではなく、全身をひととおりほぐしたい。そんな日のためのコースです。
+              時間の長さと、10分のサービスの使い方で選べます。
             </p>
+            <ul className="mt-6 flex flex-wrap gap-2" aria-label="営業のご案内">
+              {facts.map((f) => (
+                <li key={f} className="text-xs text-stone-700 border border-sand-300 bg-cream-50 px-3 py-1">
+                  {f}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
+              <ReserveButton href={BMERIT_URL} label="空き状況を見る・予約する" cta="fatigue-hero" />
+              <Link
+                href="/menu"
+                className="text-sm tracking-wide text-brown-600 border-b border-brown-300 pb-px hover:text-brown-500 transition-colors"
+              >
+                メニュー・料金を見る
+              </Link>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* ===== Visual ===== */}
-      <section className="bg-stone-900">
-        <div className="max-w-7xl mx-auto">
-          <div className="grid grid-cols-3 gap-0.5">
-            <div className="relative aspect-[4/3] overflow-hidden">
-              <Image src="/LINE_ALBUM_もみほぐしMARISA_260615_5.jpg" alt="君津 全身疲労 もみほぐし 施術風景" fill className="object-cover object-top" />
-            </div>
-            <div className="relative aspect-[4/3] overflow-hidden">
-              <Image src="/LINE_ALBUM_もみほぐしMARISA_260615_23.jpg" alt="君津 全身疲れ マッサージ 手技" fill className="object-cover" />
-            </div>
-            <div className="relative aspect-[4/3] overflow-hidden">
-              <Image src="/LINE_ALBUM_もみほぐしMARISA_260615_24.jpg" alt="君津 リラクゼーション 仰向け ケア" fill className="object-cover" />
-            </div>
+      {/* ===== 写真 ===== */}
+      <div className="bg-stone-900">
+        <div className="max-w-7xl mx-auto grid grid-cols-2 gap-0.5">
+          <div className="relative aspect-[4/3] overflow-hidden">
+            <Image
+              src="/LINE_ALBUM_もみほぐしMARISA_260615_5.jpg"
+              alt="施術ベッドでうつ伏せになった方の背中を、スタッフが両手でほぐしている様子"
+              fill
+              sizes="(min-width: 1280px) 640px, 50vw"
+              className="object-cover"
+            />
+          </div>
+          <div className="relative aspect-[4/3] overflow-hidden">
+            <Image
+              src="/LINE_ALBUM_もみほぐしMARISA_260615_12.jpg"
+              alt="うつ伏せの方の背中に、スタッフが手を組んで前腕をあてている様子"
+              fill
+              sizes="(min-width: 1280px) 640px, 50vw"
+              className="object-cover"
+            />
           </div>
         </div>
-      </section>
+      </div>
 
-      {/* ===== Symptoms ===== */}
+      {/* ===== こんな日に ===== */}
       <section className="py-16 lg:py-24 bg-cream-50">
         <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="Do You Feel This?"
-            ja="こんなお悩みはありませんか"
-            lead="全身の疲れは、さまざまな要因が重なって生じます。"
-          />
-          <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-5">
-            {symptoms.map((s) => (
-              <div key={s.title} className="border border-sand-200 p-6 bg-cream-50">
+          <SectionHeader en="Scenes" ja="こんな日に" lead="全身のコースを選ぶのは、たとえばこんな日です。" />
+          <ul className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-5">
+            {scenes.map((s) => (
+              <li key={s.title} className="border border-sand-200 bg-cream-50 p-6">
                 <h3 className="text-sm font-medium text-stone-800 mb-2 tracking-wide">{s.title}</h3>
                 <p className="text-sm text-stone-700 leading-loose">{s.desc}</p>
-              </div>
+              </li>
             ))}
-          </div>
-          <div className="mt-8 max-w-3xl">
-            <p className="text-sm text-stone-700 leading-loose">
-              全身疲労の多くは、体の疲れと心の疲れが重なっている状態です。仕事のプレッシャーやストレスは筋肉の緊張を生み、その緊張が慢性化すると血行不良・だるさ・睡眠の質の低下につながります。もみほぐしで体の緊張をほぐすことは、こうしたサイクルの緩和をサポートします。
-            </p>
-          </div>
+          </ul>
         </div>
       </section>
 
-      {/* ===== Kimitsu Scenes ===== */}
-      <section className="py-16 bg-cream-100">
-        <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="Life in Kimitsu"
-            ja="生活の中で全身疲労が起きやすいシーン"
-          />
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-5">
-            {kimitsuScenes.map((s) => (
-              <div key={s.title} className="border border-sand-200 p-6 bg-cream-50">
-                <h3 className="text-sm font-medium text-stone-800 mb-2 tracking-wide">{s.title}</h3>
-                <p className="text-sm text-stone-700 leading-loose">{s.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ===== MARISA Approach ===== */}
-      <section className="py-16 lg:py-24 bg-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="Our Approach"
-            ja="ケアのポイント"
-          />
-          <div className="mt-8 space-y-5 text-sm text-stone-700 leading-loose">
-            <p>
-              全身疲労のお客様には、首・肩・背中・腰・脚を通してほぐす全身もみほぐしをおすすめしています。部分的なケアよりも全身を通してほぐすことで、体全体の筋肉の緊張がやわらぎ、血行が促されやすくなります。
-            </p>
-            <p>
-              施術前のカウンセリングでは、全身の状態と特に気になる部位をお聞きします。「今日は全部まんべんなくほぐしてほしい」「腰を特に念入りに」など、その日のご要望に合わせて施術内容を調整します。圧の強さも「強め・普通・優しめ」から選べます。
-            </p>
-            <p>
-              さらに全身をまとめてケアしたい方には、もみほぐしに足つぼやヘッドケアを組み合わせたセットコースもあります。体の上（頭・首・肩）から下（腰・脚・足）まで一度のご来店でケアでき、全身がすっきりした感覚を得られやすくなります。
-            </p>
-            <p>
-              MARISA 君津店は夜0時まで営業しています（最終受付23:00）。仕事帰りや夕方以降のご来店も多く、お仕事が終わってからでもゆっくり全身をほぐしてリフレッシュしてお帰りいただける環境を整えています。
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* ===== Recommended Menus ===== */}
-      <section className="py-16 bg-sand-100">
-        <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="Menus"
-            ja="全身疲労におすすめのメニュー"
-          />
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-5">
-            {menuItems.map((m) => (
-              <div key={m.name} className="border border-sand-200 bg-cream-50 p-6 flex flex-col">
-                <p className="text-xs tracking-widest text-brown-400 mb-2">{m.category}</p>
-                <h3 className="text-sm font-medium text-stone-800 mb-2">{m.name}</h3>
-                <p className="text-sm text-stone-700 leading-loose mb-3 flex-1">{m.desc}</p>
-                <p className="text-xs text-brown-500 font-medium mb-3">{m.price}</p>
-                <Link href={m.href} className="text-xs tracking-widest text-brown-400 border-b border-brown-300 pb-px hover:text-brown-500 self-start">
-                  詳しく見る →
-                </Link>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ===== Course Guide ===== */}
+      {/* ===== コース ===== */}
       <section className="py-16 lg:py-24 bg-cream-100">
         <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="How to Choose"
-            ja="コース時間の選び方"
-            lead="疲れの程度や目的に合わせて最適なコースをお選びください。"
-          />
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-5">
-            {courseGuide.map((c) => (
-              <div key={c.time} className="border border-sand-200 bg-cream-50 p-6">
-                <p className="text-xs tracking-widest text-brown-400 mb-1">{c.time}</p>
-                <h3 className="text-sm font-medium text-stone-800 mb-2">{c.target}</h3>
-                <p className="text-sm text-stone-700 leading-loose">{c.detail}</p>
-              </div>
-            ))}
+          <SectionHeader en="Courses" ja="全身をほぐすなら、この3つ" />
+          <p className="mt-2 max-w-3xl text-sm text-stone-700 leading-loose">
+            全身をひととおりほぐすなら計{body70.minutes}分（{body70.breakdown}）。
+            全身に時間をかけたい日は計{body100.minutes}分（{body100.breakdown}）。
+            時計を気にせず過ごしたい日は、{body120.minutes}分のロングコースを。
+          </p>
+          <div className="mt-10">
+            <CourseCards ids={['body-70', 'body-100', 'body-120']} cta="fatigue-courses" />
           </div>
-        </div>
-      </section>
-
-      {/* ===== Who Is It For ===== */}
-      <section className="py-16 bg-cream-50">
-        <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="Recommended For"
-            ja="こんな方におすすめ"
-          />
-          <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-3xl">
-            {targets.map((t) => (
-              <div key={t} className="flex items-start gap-3 bg-cream-50 border border-sand-200 p-4">
-                <span className="w-1.5 h-1.5 rounded-full bg-brown-400 mt-2 shrink-0" />
-                <p className="text-sm text-stone-700 leading-loose">{t}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ===== Visit Frequency ===== */}
-      <section className="py-16 bg-sand-100">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="Frequency"
-            ja="来店頻度の目安"
-          />
-          <div className="mt-8 space-y-5 text-sm text-stone-700 leading-loose">
-            <p>
-              全身疲労のケアにおける来店頻度の目安は2〜4週間に1回です。慢性的な疲れを感じている方は最初の数回を2週間ペースで来店されると体の緊張が整いやすくなります。
-            </p>
-            <p>
-              「症状が出てから来る」よりも、「定期的にメンテナンスで来る」スタイルが全身疲労の慢性化を防ぎやすくなります。仕事帰りに定期的に通っていただいている方も多く、自分のペースで継続できる環境をご提供しています。
+          <div className="mt-12 max-w-3xl border border-sand-200 bg-cream-50 p-6">
+            <h3 className="text-sm font-medium text-stone-800 tracking-wide">帰りの時間から選ぶ</h3>
+            <p className="mt-3 text-sm text-stone-700 leading-loose">
+              ご予約の枠の目安は、計{body70.minutes}分で約{body70.slotMinutes}分、計{body100.minutes}分で約
+              {body100.slotMinutes}分、{body120.minutes}分で約{body120.slotMinutes}分です。
+              お着替えとご相談の時間を含みます。このあとの予定から逆算して選ぶのも、ひとつの方法です。
             </p>
           </div>
-          <div className="mt-8 bg-cream-50 border border-sand-200 p-6">
-            <p className="text-xs tracking-widest text-greige-400 mb-2">目安</p>
-            <p className="text-sm font-medium text-stone-800 mb-1">2〜4週間に1回がおすすめ</p>
-            <p className="text-sm text-stone-700 leading-loose">定期的なメンテナンスとして継続することで、疲れが蓄積しにくい体を保ちやすくなります。</p>
-          </div>
         </div>
       </section>
 
-      {/* ===== Staff ===== */}
-      <section className="py-16 bg-cream-100">
-        <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="Staff"
-            ja="担当スタッフ"
-          />
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-5">
-            <div className="border border-sand-200 bg-cream-50 p-6">
-              <p className="text-xs tracking-widest text-brown-400 mb-2">Owner</p>
-              <h3 className="text-sm font-medium text-stone-800 mb-2">オーナー</h3>
-              <p className="text-sm text-stone-700 leading-loose">もみほぐし・足つぼ担当。全身をバランスよくほぐすことが得意なオーナーが、全身の疲れをしっかりリセットするケアを行います。</p>
-            </div>
-            <div className="border border-sand-200 bg-cream-50 p-6">
-              <p className="text-xs tracking-widest text-brown-400 mb-2">Acupuncturist</p>
-              <h3 className="text-sm font-medium text-stone-800 mb-2">なお（鍼灸師）</h3>
-              <p className="text-sm text-stone-700 leading-loose">国家資格を持つ鍼灸師。もみほぐし＋鍼のセットメニューも担当します。金曜・土曜中心勤務。公式WEB予約でご予約ください。</p>
-            </div>
-            <div className="border border-sand-200 bg-cream-50 p-6">
-              <p className="text-xs tracking-widest text-brown-400 mb-2">Staff</p>
-              <h3 className="text-sm font-medium text-stone-800 mb-2">ゆい</h3>
-              <p className="text-sm text-stone-700 leading-loose">不定期出勤。もみほぐしを担当します。</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ===== Flow ===== */}
+      {/* ===== 流れ・ほぐす場所 ===== */}
       <section className="py-16 lg:py-24 bg-cream-50">
         <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="Flow"
-            ja="施術の流れ"
-          />
-          <div className="mt-10 space-y-4">
-            {flowSteps.map((f) => (
-              <div key={f.step} className="flex gap-5 border border-sand-200 bg-cream-50 p-5">
-                <p className="font-en text-2xl text-brown-400 font-light shrink-0 leading-none pt-1">{f.step}</p>
+          <SectionHeader en="Flow" ja="全身の流れと、10分の使い方" />
+          <h3 className="mt-8 text-sm font-medium text-stone-800 tracking-wide">ひととおりほぐす場所</h3>
+          <ul className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {areas.map((a) => (
+              <li key={a.name} className="border border-sand-200 bg-cream-100 p-5">
+                <p className="text-sm font-medium text-stone-800">{a.name}</p>
+                <p className="mt-1 text-xs text-stone-700 leading-relaxed">{a.desc}</p>
+              </li>
+            ))}
+          </ul>
+          <h3 className="mt-12 text-sm font-medium text-stone-800 tracking-wide">当日の流れ</h3>
+          <ol className="mt-4 space-y-4">
+            {steps.map((s, i) => (
+              <li key={s.title} className="flex gap-5 border border-sand-200 bg-cream-50 p-5">
+                <span aria-hidden="true" className="font-en text-2xl text-brown-400 font-light shrink-0 leading-none pt-1">
+                  {String(i + 1).padStart(2, '0')}
+                </span>
                 <div>
-                  <h3 className="text-sm font-medium text-stone-800 mb-1">{f.title}</h3>
-                  <p className="text-sm text-stone-700 leading-loose">{f.desc}</p>
+                  <p className="text-sm font-medium text-stone-800 mb-1">{s.title}</p>
+                  <p className="text-sm text-stone-700 leading-loose">{s.desc}</p>
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ===== FAQ ===== */}
-      <section className="py-16 lg:py-24 bg-sand-100">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="FAQ"
-            ja="よくあるご質問"
-          />
-          <div className="mt-10 space-y-6">
-            {faqs.map((faq, i) => (
-              <div key={i} className="border border-sand-200 bg-cream-50 p-6">
-                <p className="text-sm font-medium text-stone-800 mb-3 tracking-wide">
-                  <span className="font-en text-brown-400 mr-2">Q.</span>
-                  {faq.q}
-                </p>
-                <p className="text-sm text-stone-700 leading-loose pl-5">{faq.a}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ===== Related Links ===== */}
-      <section className="py-14 bg-cream-100">
-        <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <p className="text-xs tracking-widest text-greige-400 uppercase mb-6">Related Pages</p>
-          <div className="flex flex-wrap gap-4">
-            {[
-              { label: 'もみほぐしメニュー', href: '/menu/body-care' },
-              { label: '足つぼセットコース', href: '/menu/set' },
-              { label: 'ヘッドセットコース', href: '/menu/set' },
-              { label: '睡眠・リラックスのお悩みへ', href: '/symptom/sleep-relax' },
-              { label: '足のだるさのお悩みへ', href: '/symptom/leg-fatigue' },
-              { label: 'アクセス・無料駐車場', href: '/access' },
-              { label: '君津でマッサージをお探しの方', href: '/area/kimitsu' },
-            ].map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="border border-sand-200 bg-cream-50 py-4 px-6 text-sm text-stone-700 tracking-wide hover:border-brown-300 hover:text-brown-500 transition-colors"
-              >
-                {item.label} →
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ===== CTA ===== */}
-      <section className="py-20 lg:py-28 bg-brown-600 text-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8 text-center">
-          <p className="font-en text-xs tracking-widest text-sand-300 uppercase mb-4">Reservation</p>
-          <h2 className="text-2xl lg:text-3xl font-light tracking-wide mb-6">
-            全身疲労は、MARISAでリセット
-          </h2>
-          <p className="text-sm text-sand-300 leading-loose mb-10">
-            夜0時まで営業中・当日予約OK・無料駐車場完備。<br />
-            君津で疲労回復ケアをお探しの方は、ぜひMARISAにお越しください。
+          </ol>
+          <p className="mt-6 text-sm text-stone-700 leading-loose">
+            長いコースでも、強さは途中で変えられます。話さずに過ごしても、眠ってしまってもかまいません。
           </p>
-          <div className="flex flex-wrap justify-center gap-4">
-            <ReserveButton href={BMERIT_URL} label="WEB予約（公式）" variant="light" size="lg" />
-            <ReserveButton href={HPB_URL} label="ホットペッパーで予約" variant="outline" size="lg" />
-          </div>
-          {LINE_URL && (
-            <div className="mt-4">
-              <a href={LINE_URL} className="text-sm text-sand-300 underline underline-offset-4 hover:text-cream-50 transition-colors">
-                LINEでお問い合わせ
-              </a>
-            </div>
-          )}
         </div>
       </section>
+
+      {/* ===== ご利用の前に ===== */}
+      <section className="py-12 bg-cream-100">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <div className="border border-sand-300 bg-cream-50 p-6">
+            <h2 className="text-sm font-medium text-stone-800 tracking-wide mb-3">ご利用の前に</h2>
+            <p className="text-sm text-stone-700 leading-loose">
+              痛み・しびれ・発熱など体調に不安があるときは、施術を控えて医療機関にご相談ください。
+            </p>
+            <p className="mt-1 text-sm text-stone-700 leading-loose">
+              妊娠中の方・おけがのある方・咳やくしゃみが続いている方は、お断りする場合があります。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ===== よくある質問 ===== */}
+      <section className="py-16 lg:py-24 bg-cream-50">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="FAQ" ja="全身のコースのよくある質問" />
+          <dl className="mt-10 space-y-5">
+            {faqs.map((f) => (
+              <div key={f.q} className="border border-sand-200 bg-cream-50 p-6">
+                <dt className="text-sm font-medium text-stone-800 tracking-wide">
+                  <span aria-hidden="true" className="font-en text-brown-400 mr-2">
+                    Q.
+                  </span>
+                  {f.q}
+                </dt>
+                <dd className="mt-3 pl-5 text-sm text-stone-700 leading-loose">{f.a}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+      <JsonLd data={faqSchema(faqs)} />
+
+      {/* ===== あわせて読みたい ===== */}
+      <section className="py-16 bg-sand-100">
+        <div className="max-w-7xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="Related" ja="あわせて読みたい" />
+          <ul className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {related.map((r) => (
+              <li key={r.href}>
+                <Link
+                  href={r.href}
+                  className="group block h-full border border-sand-200 bg-cream-50 p-5 hover:border-brown-300 transition-colors"
+                >
+                  <span className="block text-sm font-medium text-stone-800 group-hover:text-brown-600 transition-colors">
+                    {r.label} →
+                  </span>
+                  <span className="mt-1 block text-xs text-stone-600 leading-relaxed">{r.desc}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <BookingPanel cta="fatigue-bottom" />
     </>
   )
 }

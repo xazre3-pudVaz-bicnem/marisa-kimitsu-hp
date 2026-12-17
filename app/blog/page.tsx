@@ -1,20 +1,24 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import SectionHeader from '@/components/ui/SectionHeader'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import { getAllPosts, getCategories, formatDate, CATEGORY_NAMES } from '@/lib/blog'
+import { SHOP_INFO } from '@/lib/constants'
 
 export const metadata: Metadata = {
-  title: '君津のもみほぐし・マッサージ情報ブログ｜MARISA 君津店',
+  title: 'ブログ｜もみほぐし・ヘッドケア・足つぼの選び方と過ごし方｜MARISA 君津店',
   description:
-    '君津市のもみほぐしサロンMARISAのブログ。肩こり・腰のつらさ・ヘッドケア・足つぼ・疲労回復など、君津のリラクゼーションに関する情報を発信しています。',
-  keywords: [
-    '君津 マッサージ ブログ',
-    '君津 もみほぐし',
-    '君津 リラクゼーション',
-    '君津 肩こり',
-    '君津 疲労回復',
-  ],
+    'もみほぐし・MARISA 君津店のブログ。コースの選び方、強さの伝え方、ほぐしたあとの過ごし方、鍼灸ともみほぐしの違いなど、はじめての方にも役立つことをまとめています。',
+  keywords: ['君津 もみほぐし ブログ', 'もみほぐし 選び方', 'もみほぐし 強さ', '君津 リラクゼーション'],
+  openGraph: {
+    siteName: SHOP_INFO.name,
+    title: 'ブログ｜MARISA 君津店',
+    description: 'コースの選び方、強さの伝え方、ほぐしたあとの過ごし方など。',
+    url: '/blog',
+    images: [{ url: '/og-image.jpg', width: 1200, height: 630 }],
+    locale: 'ja_JP',
+    type: 'website',
+  },
+  twitter: { card: 'summary_large_image' },
   alternates: { canonical: '/blog' },
 }
 
@@ -36,8 +40,7 @@ export default async function BlogPage() {
               ブログ
             </h1>
             <p className="mt-4 text-stone-700 text-sm leading-loose max-w-2xl">
-              君津のもみほぐし・マッサージ・リラクゼーションに関する情報をお届けします。
-              肩こり・腰のつらさ・疲労回復・ヘッドケアなど、身体のメンテナンスに役立つ記事を掲載しています。
+              コースの選び方、強さの伝え方、ほぐしたあとの過ごし方など、ご来店の前後に役立つことをまとめています。
             </p>
           </div>
         </div>
@@ -115,11 +118,11 @@ export default async function BlogPage() {
 
           {/* Internal links */}
           <div className="mt-16 pt-12 border-t border-sand-200">
-            <p className="text-xs tracking-widest text-greige-400 mb-6">関連ページ</p>
+            <p className="text-xs tracking-widest text-stone-600 mb-6">関連ページ</p>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {[
-                { label: '肩こりのケア', href: '/symptom/stiff-shoulder' },
-                { label: '腰のつらさのケア', href: '/symptom/lower-back' },
+                { label: '肩・首まわり', href: '/symptom/stiff-shoulder' },
+                { label: '腰・背中まわり', href: '/symptom/lower-back' },
                 { label: 'もみほぐしメニュー', href: '/menu/body-care' },
                 { label: 'セットコース', href: '/menu/set' },
               ].map((l) => (

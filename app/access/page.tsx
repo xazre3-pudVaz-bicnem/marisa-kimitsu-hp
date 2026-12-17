@@ -4,394 +4,269 @@ import Image from 'next/image'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import SectionHeader from '@/components/ui/SectionHeader'
 import ReserveButton from '@/components/ui/ReserveButton'
-import { HPB_URL, BMERIT_URL, LINE_URL, SHOP_INFO, PHONE, INSTAGRAM_URL, SITE_URL } from '@/lib/constants'
+import BookingPanel from '@/components/sections/BookingPanel'
+import JsonLd from '@/components/seo/JsonLd'
+import { faqSchema } from '@/lib/schema'
+import { DRIVE_FROM, PHONE, PHONE_TEL, SHOP_INFO } from '@/lib/constants'
 
+/*
+ * アクセス・駐車場（2026-12-16 に書き直し）。
+ * - 事実は lib/constants.ts（SHOP_INFO・DRIVE_FROM）だけから出す。道路の名前は確かめたものしか書かない（ここでは書かない）
+ * - 店の構造化データ（HealthAndBeautyBusiness）は app/layout.tsx で全ページに1つ。ここで重ねない
+ * - もとの /area/kimitsu-station・/area/kimitsu-ic は、このページへ 301（data/redirects.json）。君津駅・君津ICからの案内はここに書く
+ */
 export const metadata: Metadata = {
-  title: 'アクセス・場所・駐車場｜もみほぐし・MARISA 君津店',
-  description:
-    '君津市のリラクゼーションサロン・MARISAのアクセス情報。千葉県君津市杢師3-20-10。君津駅から車で約5分・君津ICから約10分。無料駐車場完備。夜0時まで営業・年中無休。',
-  keywords: [
-    '君津 マッサージ アクセス',
-    'MARISA 場所',
-    '君津 もみほぐし 場所',
-    '君津市 杢師 マッサージ',
-  ],
+  title: 'アクセス・駐車場｜君津駅から車で約5分・無料駐車場あり｜MARISA 君津店',
+  description: `千葉県君津市杢師3-20-10（〒${SHOP_INFO.postalCode}）。君津駅から車で約5分、君津ICから約10分。店舗前と店舗裏に無料駐車場（店舗裏は4台）。バス停「杢師4丁目」から徒歩約2分。営業${SHOP_INFO.hours}。`,
+  keywords: ['君津 もみほぐし 駐車場', '君津駅 もみほぐし', '君津IC もみほぐし', '杢師 もみほぐし', 'MARISA 君津 アクセス'],
   openGraph: {
-    title: 'アクセス・場所・駐車場｜もみほぐし・MARISA 君津店',
-    description:
-      '千葉県君津市杢師3-20-10。君津駅から車で約5分。無料駐車場完備。夜0時まで営業・年中無休。',
+    siteName: SHOP_INFO.name,
+    title: 'アクセス・駐車場｜MARISA 君津店',
+    description: '君津市杢師3-20-10。君津駅から車で約5分・君津ICから約10分。無料駐車場あり。',
+    url: '/access',
+    images: [{ url: '/og-image.jpg', width: 1200, height: 630 }],
     locale: 'ja_JP',
     type: 'website',
   },
+  twitter: { card: 'summary_large_image' },
   alternates: { canonical: '/access' },
 }
 
-const localBusinessSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'LocalBusiness',
-  name: 'もみほぐし・MARISA 君津店',
-  address: {
-    '@type': 'PostalAddress',
-    streetAddress: '杢師3-20-10',
-    addressLocality: '君津市',
-    addressRegion: '千葉県',
-    addressCountry: 'JP',
-  },
-  telephone: PHONE,
-  openingHours: 'Mo-Su 10:00-24:00',
-  url: SITE_URL,
-  priceRange: '¥¥',
-  description:
-    '千葉県君津市にあるリラクゼーションサロン。もみほぐし・ヘッドケア・足つぼ・鍼灸など。夜0時まで営業・当日予約OK・無料駐車場完備。',
-}
-
-const accessRoutes = [
-  {
-    en: 'By Car from Station',
-    from: '君津駅からお越しの方',
-    time: '車で約5分',
-    desc: '君津駅南口を出て、国道127号線方面に向かいます。杢師交差点を目印に進んでいただくと、店舗前の無料駐車場へお入りいただけます。駅からタクシーでも5分程度です。公共交通機関をご利用の場合は、君津駅からタクシーまたはバスをご利用ください。カーナビには「千葉県君津市杢師3-20-10」とご入力ください。',
-  },
-  {
-    en: 'By Car from Highway',
-    from: '君津ICからお越しの方',
-    time: '車で約10分',
-    desc: '館山自動車道「君津IC（君津インター）」を降りて、国道127号線を君津市街方面へ進みます。杢師3丁目付近を目指してお越しください。インターからのアクセスは約10分です。カーナビには「千葉県君津市杢師3-20-10」とご入力ください。',
-  },
-  {
-    en: 'From Kisarazu',
-    from: '木更津方面からお越しの方',
-    time: '車で約20分',
-    desc: '木更津方面からは国道127号線を南下し、君津市街方面へ向かいます。木更津駅から車で約20分程度です。木更津市・袖ケ浦市方面からも多くのお客様にご来店いただいています。館山自動車道をご利用の場合は、君津ICをご利用ください。',
-  },
-  {
-    en: 'From Futtsu',
-    from: '富津方面からお越しの方',
-    time: '車で約15分',
-    desc: '富津市方面からは国道127号線を北上し、君津市杢師方面へ向かいます。富津IC・佐貫IC方面からは約15〜20分程度です。無料駐車場を完備していますので、お車でのご来店も安心です。',
-  },
-  {
-    en: 'From Sodegaura',
-    from: '袖ケ浦方面からお越しの方',
-    time: '車で約20分',
-    desc: '袖ケ浦市方面からは国道127号線または館山自動車道をご利用いただくと便利です。袖ケ浦ICをご利用の場合は、君津方面へ向かい約20分程度です。袖ケ浦からも多くのお客様にお越しいただいています。',
-  },
-  {
-    en: 'From Ichihara',
-    from: '市原方面からお越しの方',
-    time: '車で約30〜40分',
-    desc: '市原市内からは車で30〜40分程度が目安です。館山自動車道の木更津JCT・君津ICをご利用いただくと便利です。高速道路をご利用の場合は君津ICで下りて約10分となります。市原方面からもご来店いただいているお客様がいらっしゃいます。',
-  },
+const INFO = [
+  { label: '住所', value: `〒${SHOP_INFO.postalCode} ${SHOP_INFO.address}` },
+  { label: '目印', value: SHOP_INFO.landmark },
+  { label: '駐車場', value: SHOP_INFO.parkingDetail },
+  { label: 'バス', value: SHOP_INFO.bus },
+  { label: '電車', value: SHOP_INFO.station },
+  { label: '高速道路', value: SHOP_INFO.interchange },
+  { label: '営業時間', value: SHOP_INFO.hours },
+  { label: '定休日', value: SHOP_INFO.closedDays },
+  { label: 'お支払い', value: SHOP_INFO.payment.join('・') },
 ]
 
-const accessFaqs = [
+const DRIVE_ROWS = [
+  DRIVE_FROM.kimitsuStation,
+  DRIVE_FROM.kimitsuIc,
+  DRIVE_FROM.aoboriStation,
+  DRIVE_FROM.kisarazuStation,
+  DRIVE_FROM.futtsuCityHall,
+  DRIVE_FROM.sodegauraStation,
+  DRIVE_FROM.onukiStation,
+]
+
+const FAQ = [
   {
-    q: '駐車場はありますか？',
-    a: 'はい、店舗前に無料駐車場を完備しています。お客様専用の駐車スペースをご用意していますので、駐車場の心配なくご来店ください。満車の場合はお近くのコインパーキングをご案内することもあります。',
+    q: '駐車場はありますか？料金はかかりますか？',
+    a: `無料の駐車場があります。${SHOP_INFO.parkingDetail}`,
   },
   {
-    q: '徒歩でも来られますか？',
-    a: '君津駅からは徒歩では少し距離がありますので、お車またはタクシーのご利用をおすすめしています。君津駅からタクシーで約5分です。バスについては最寄りのバス停からのルートをご確認ください。お車でのご来店が最も便利です。',
+    q: '君津駅から歩いて行けますか？',
+    a: `君津駅からは約${DRIVE_FROM.kimitsuStation.km}kmあるため、お車・タクシー・バスが便利です。バスの場合は、${SHOP_INFO.bus}です。`,
   },
   {
-    q: 'カーナビで見つけられない場合はどうすればいいですか？',
-    a: 'カーナビには「千葉県君津市杢師3-20-10」とご入力ください。見つからない場合は、お電話またはInstagramのDMにてご連絡いただければ、道案内をいたします。お気軽にご連絡ください。',
+    q: 'カーナビや地図アプリには何を入れればいいですか？',
+    a: `「${SHOP_INFO.address}」と入れてください。${SHOP_INFO.landmark}`,
   },
   {
-    q: '周辺のランドマークを教えてください',
-    a: '君津市杢師3丁目エリアにあります。詳しいランドマークについては、Googleマップで「千葉県君津市杢師3-20-10」を検索いただくか、当ページ内の地図をご参照ください。不明な場合はお電話にてご連絡ください。',
+    q: '道に迷ったときはどうすればいいですか？',
+    a: `お電話（${PHONE}）でお知らせください。今いる場所をうかがって、ご案内します。`,
   },
 ]
 
 export default function AccessPage() {
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessSchema) }}
-      />
+      <JsonLd data={faqSchema(FAQ)} />
 
-      {/* ===== Page Header ===== */}
-      <div className="bg-sand-100 pt-28 pb-12 lg:pt-36 lg:pb-16">
+      {/* ===== Header ===== */}
+      <div className="bg-sand-100 pt-24 pb-12 lg:pt-32 lg:pb-16">
         <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <Breadcrumb items={[{ label: 'アクセス' }]} />
-          <div className="mt-4">
-            <p className="font-en text-xs tracking-widest uppercase text-brown-400 mb-3">Access</p>
+          <Breadcrumb items={[{ label: 'アクセス・駐車場' }]} />
+          <div className="mt-4 max-w-3xl">
+            <p className="font-en text-xs tracking-widest uppercase text-brown-600 mb-3">Access</p>
             <h1 className="text-3xl lg:text-4xl font-light tracking-wide text-stone-800">
-              アクセス・お車でのご来店も安心
+              アクセス・駐車場
+              <span className="block mt-3 text-base lg:text-lg text-brown-600">君津市杢師3-20-10／君津駅から車で約5分</span>
             </h1>
-            <p className="mt-4 text-stone-700 text-sm leading-loose max-w-2xl">
-              千葉県君津市杢師3-20-10。無料駐車場完備。君津駅から車で約5分、君津インターから約10分とアクセスしやすい立地です。夜0時まで営業・年中無休で皆様のご来店をお待ちしています。
+            <p className="mt-5 text-stone-700 text-sm leading-loose">
+              お店は君津市杢師にあります。君津駅から車で約5分、館山自動車道の君津ICから約10分。店舗前と店舗裏に無料の駐車場があり、
+              木更津・富津・袖ケ浦からもお車で来やすい場所です。
             </p>
+            <div className="mt-6 flex flex-col sm:flex-row gap-3">
+              <ReserveButton href={SHOP_INFO.googleMapRouteUrl} cta="access-hero" label="道順を見る（Googleマップ）" />
+              <ReserveButton href={PHONE_TEL} cta="access-hero" variant="outline" label={`電話する（${PHONE}）`} />
+            </div>
           </div>
         </div>
       </div>
 
-      {/* ===== Basic Info ===== */}
-      <section className="py-14 bg-cream-50">
+      {/* ===== Info + photo ===== */}
+      <section className="py-16 lg:py-20 bg-cream-50">
+        <div className="max-w-6xl mx-auto px-5 lg:px-8 grid gap-10 lg:grid-cols-[1fr_1.1fr] items-start">
+          <div>
+            <SectionHeader en="Shop Info" ja="店舗情報" />
+            <dl className="mt-6 divide-y divide-sand-200 text-sm border-y border-sand-200">
+              <div className="flex gap-5 py-3">
+                <dt className="w-24 shrink-0 text-stone-600">店名</dt>
+                <dd className="text-stone-800">{SHOP_INFO.name}</dd>
+              </div>
+              <div className="flex gap-5 py-3">
+                <dt className="w-24 shrink-0 text-stone-600">電話</dt>
+                <dd>
+                  <a href={PHONE_TEL} className="text-brown-600 underline underline-offset-2" data-cta="access-info">
+                    {PHONE}
+                  </a>
+                </dd>
+              </div>
+              {INFO.map((row) => (
+                <div key={row.label} className="flex gap-5 py-3">
+                  <dt className="w-24 shrink-0 text-stone-600">{row.label}</dt>
+                  <dd className="text-stone-800 leading-relaxed">{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <figure>
+            <div className="relative aspect-[4/3] overflow-hidden rounded-sm bg-sand-200">
+              <Image
+                src="/LINE_ALBUM_もみほぐしMARISA_260615_28.jpg"
+                alt="白い平屋のお店の外観と、店の前の駐車スペース。道路沿いに「もみほぐし marisa」の看板"
+                fill
+                className="object-cover"
+                sizes="(max-width: 1024px) 100vw, 50vw"
+              />
+            </div>
+            <figcaption className="mt-3 text-xs text-stone-600">お店の外観。店の前にも駐車スペースがあります。</figcaption>
+            <div className="mt-4 relative aspect-[16/9] overflow-hidden rounded-sm bg-sand-200">
+              <Image
+                src="/LINE_ALBUM_もみほぐしMARISA_260615_1.jpg"
+                alt="お店の正面の外観。屋根の上に「もみほぐし marisa」の看板と、木の入口の扉"
+                fill
+                className="object-cover"
+                sizes="(max-width: 1024px) 100vw, 50vw"
+              />
+            </div>
+            <figcaption className="mt-3 text-xs text-stone-600">お店の正面。屋根の上の「もみほぐし marisa」の看板が目印です。</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      {/* ===== Map ===== */}
+      <section className="py-16 lg:py-20 bg-cream-100">
+        <div className="max-w-5xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="Map" ja="地図" />
+          <div className="mt-6 w-full overflow-hidden rounded-sm border border-sand-200">
+            <iframe
+              src={SHOP_INFO.googleMapEmbedUrl}
+              width="100%"
+              height="380"
+              style={{ border: 0 }}
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              title="もみほぐし・MARISA 君津店の地図（君津市杢師3-20-10）"
+            />
+          </div>
+          <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm" data-cta="access-map">
+            <a href={SHOP_INFO.googleMapRouteUrl} target="_blank" rel="noopener noreferrer" className="text-brown-600 border-b border-brown-300 pb-px">
+              今いる場所からの道順
+            </a>
+            <a href={SHOP_INFO.googleMapUrl} target="_blank" rel="noopener noreferrer" className="text-brown-600 border-b border-brown-300 pb-px">
+              Googleマップで開く
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {/* ===== From station / IC ===== */}
+      <section className="py-16 lg:py-20 bg-cream-50">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8 space-y-12">
+          <div>
+            <SectionHeader en="From Kimitsu Station" ja="君津駅から" />
+            <p className="text-sm text-stone-700 leading-loose">
+              JR内房線の君津駅からは約{DRIVE_FROM.kimitsuStation.km}km、車で{DRIVE_FROM.kimitsuStation.minutes}です。歩くと少し距離があるため、タクシーかバスが便利です。
+              バスは、{SHOP_INFO.bus}。路線と時刻は、日東交通の案内でご確認ください。
+            </p>
+          </div>
+          <div>
+            <SectionHeader en="From Kimitsu IC" ja="君津ICから（館山自動車道）" />
+            <p className="text-sm text-stone-700 leading-loose">
+              館山自動車道の君津ICからは、車で{DRIVE_FROM.kimitsuIc.minutes}です。お仕事帰りや、少し離れた場所からのお出かけにも使いやすい距離です。
+              カーナビには「{SHOP_INFO.address}」と入れてください。
+            </p>
+          </div>
+          <div>
+            <SectionHeader en="Parking" ja="駐車場" />
+            <p className="text-sm text-stone-700 leading-loose">{SHOP_INFO.parkingDetail}</p>
+            <p className="mt-3 text-sm">
+              <Link href="/scene/parking" className="text-brown-600 border-b border-brown-300 pb-px">
+                車で来る方へ（駐車場のご案内）
+              </Link>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ===== Drive table ===== */}
+      <section className="py-16 lg:py-20 bg-sand-100">
         <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Shop Info" ja="店舗情報" />
-          <dl className="mt-8 divide-y divide-sand-200 text-sm">
-            {[
-              { label: '店舗名', value: SHOP_INFO.name },
-              { label: '住所', value: SHOP_INFO.address },
-              { label: '郵便番号', value: SHOP_INFO.postalCode },
-              { label: '電話番号', value: PHONE },
-              { label: '営業時間', value: '10:00〜24:00（最終受付 23:00）' },
-              { label: '定休日', value: '年中無休' },
-              { label: '駐車場', value: '無料駐車場あり（店舗前）' },
-            ].map((item) => (
-              <div key={item.label} className="flex gap-6 py-3">
-                <dt className="w-28 shrink-0 text-greige-400 tracking-wide">{item.label}</dt>
-                <dd className="text-stone-700 leading-loose">{item.value}</dd>
+          <SectionHeader en="By Car" ja="近くの駅・ICから車での目安" />
+          <div className="mt-6 overflow-x-auto">
+            <table className="w-full text-sm bg-cream-50 border border-sand-200">
+              <caption className="sr-only">近くの駅・ICからお店までの距離と、車での時間の目安</caption>
+              <thead>
+                <tr className="border-b border-sand-200 text-left text-stone-600">
+                  <th scope="col" className="px-4 py-3 font-normal">出発する場所</th>
+                  <th scope="col" className="px-4 py-3 font-normal">距離</th>
+                  <th scope="col" className="px-4 py-3 font-normal">車で</th>
+                </tr>
+              </thead>
+              <tbody>
+                {DRIVE_ROWS.map((r) => (
+                  <tr key={r.label} className="border-b border-sand-200 last:border-0">
+                    <th scope="row" className="px-4 py-3 text-left font-normal text-stone-800">
+                      {r.label}
+                    </th>
+                    <td className="px-4 py-3 text-stone-700">{r.km ? `約${r.km}km` : '—'}</td>
+                    <td className="px-4 py-3 text-stone-700">{r.minutes}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3 text-xs text-stone-600 leading-relaxed">※ 経路計算による目安です。時間帯や道路の混み具合で前後します。</p>
+          <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <Link href="/area/kisarazu" className="text-brown-600 border-b border-brown-300 pb-px">
+              木更津から
+            </Link>
+            <Link href="/area/futtsu" className="text-brown-600 border-b border-brown-300 pb-px">
+              富津から
+            </Link>
+            <Link href="/area/sodegaura" className="text-brown-600 border-b border-brown-300 pb-px">
+              袖ケ浦から
+            </Link>
+            <Link href="/area" className="text-brown-600 border-b border-brown-300 pb-px">
+              近隣エリアからのご来店
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ===== FAQ ===== */}
+      <section className="py-16 lg:py-20 bg-cream-50">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="FAQ" ja="アクセスのよくある質問" />
+          <dl className="mt-8 divide-y divide-sand-200 border-y border-sand-200">
+            {FAQ.map((f) => (
+              <div key={f.q} className="py-5">
+                <dt className="font-medium text-stone-800">{f.q}</dt>
+                <dd className="mt-2 text-sm text-stone-700 leading-relaxed">{f.a}</dd>
               </div>
             ))}
           </dl>
         </div>
       </section>
 
-      {/* ===== Map ===== */}
-      <section className="py-12 bg-cream-100">
-        <div className="max-w-5xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="Map"
-            ja="Googleマップ"
-            centered
-          />
-          <div className="mt-8 w-full overflow-hidden">
-            <iframe
-              src={SHOP_INFO.googleMapEmbedUrl}
-              width="100%"
-              height="400"
-              style={{ border: 0 }}
-              allowFullScreen
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              title="もみほぐし・MARISA 君津店 地図"
-            />
-          </div>
-          <div className="mt-4 text-center">
-            <a
-              href={SHOP_INFO.googleMapUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs tracking-widest text-brown-400 border-b border-brown-300 pb-px hover:text-brown-500"
-            >
-              Google マップで開く →
-            </a>
-          </div>
-        </div>
-      </section>
-
-      {/* ===== Access Details ===== */}
-      <section className="py-16 lg:py-24 bg-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="How to Get Here"
-            ja="各方面からのアクセス"
-            lead="お車でのご来店が便利です。周辺各地からのルートをご案内します。"
-          />
-          <div className="mt-10 space-y-5">
-            {accessRoutes.map((route) => (
-              <div key={route.en} className="border border-sand-200 p-6">
-                <div className="flex items-center gap-3 mb-3">
-                  <p className="font-en text-[10px] tracking-widest uppercase text-brown-400">{route.en}</p>
-                  <span className="text-xs bg-sand-100 text-brown-500 px-2 py-0.5">{route.time}</span>
-                </div>
-                <h2 className="text-sm font-medium text-stone-800 mb-3 tracking-wide">{route.from}</h2>
-                <p className="text-sm text-stone-700 leading-loose">
-                  {route.desc}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ===== Exterior Photos ===== */}
-      <section className="py-8 bg-cream-50">
-        <div className="max-w-5xl mx-auto px-5 lg:px-8">
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-            <div className="relative aspect-[4/3] overflow-hidden lg:col-span-2">
-              <Image
-                src="/LINE_ALBUM_もみほぐしMARISA_260615_28.jpg"
-                alt="君津 もみほぐし marisa 外観 駐車場"
-                fill
-                className="object-cover object-top"
-              />
-            </div>
-            <div className="relative aspect-[4/3] overflow-hidden">
-              <Image
-                src="/LINE_ALBUM_もみほぐしMARISA_260615_1.jpg"
-                alt="君津 もみほぐし marisa 店舗外観"
-                fill
-                className="object-cover object-top"
-              />
-            </div>
-          </div>
-          <p className="mt-3 text-xs text-greige-400 tracking-wide">
-            ▲ 店舗外観・駐車場のようす。店舗前に無料駐車場を完備しています。
-          </p>
-        </div>
-      </section>
-
-      {/* ===== Parking Info ===== */}
-      <section className="py-14 bg-sand-100">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Parking" ja="駐車場のご案内" />
-          <div className="mt-6 text-sm text-stone-700 leading-loose space-y-4">
-            <p>
-              店舗前に無料駐車場を完備しています。お客様専用の駐車スペースをご用意していますので、お車でのご来店も安心です。
-            </p>
-            <p>
-              「近くにコインパーキングを探すのが大変」「駐車場の料金が気になる」といった心配は不要です。無料でご利用いただける駐車場がありますので、ゆっくりとご来店ください。
-            </p>
-            <p>
-              駐車場の混雑状況や場所についてご不明な点がありましたら、ご来店前にお電話またはInstagramのDMにてご確認いただけます。近隣にコインパーキングもございますので、満車の場合はご案内いたします。
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* ===== Business Hours Detail ===== */}
-      <section className="py-14 bg-cream-100">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Hours" ja="営業時間の詳細" />
-          <div className="mt-8 space-y-5 text-sm text-stone-700 leading-loose">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div className="border border-sand-200 bg-cream-50 p-6">
-                <p className="text-xs tracking-widest text-brown-400 mb-2">通常営業</p>
-                <p className="text-base font-light text-stone-800 tracking-wide mb-1">10:00〜24:00</p>
-                <p className="text-xs text-stone-700">最終受付 23:00</p>
-              </div>
-              <div className="border border-sand-200 bg-cream-50 p-6">
-                <p className="text-xs tracking-widest text-brown-400 mb-2">定休日</p>
-                <p className="text-base font-light text-stone-800 tracking-wide mb-1">年中無休</p>
-                <p className="text-xs text-stone-700">祝日・年末年始も通常営業</p>
-              </div>
-            </div>
-            <div className="border-l-2 border-brown-300 pl-5 mt-4">
-              <p className="font-medium text-stone-800 mb-1 tracking-wide">鍼灸メニューの対応時間</p>
-              <p>鍼灸師（なお）が対応する鍼灸メニューは、基本的に金曜日10:00〜22:00・土曜日10:00〜14:00となります。その他の曜日は要相談です。公式WEB予約からご予約ください。</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ===== Contact ===== */}
-      <section className="py-14 bg-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="Contact"
-            ja="お問い合わせ"
-            lead="ご来店前のご質問・道案内など、お気軽にご連絡ください。"
-          />
-          <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-5 text-sm text-stone-700">
-            <div className="border border-sand-200 bg-cream-50 p-6">
-              <p className="text-xs tracking-widest text-brown-400 mb-3">Tel</p>
-              <p className="font-medium text-stone-800 mb-2">お電話</p>
-              <p className="leading-loose">{PHONE}</p>
-              <p className="text-xs text-greige-400 mt-2">営業時間内にご連絡ください</p>
-            </div>
-            <div className="border border-sand-200 bg-cream-50 p-6">
-              <p className="text-xs tracking-widest text-brown-400 mb-3">Instagram</p>
-              <p className="font-medium text-stone-800 mb-2">Instagram DM</p>
-              <a
-                href={INSTAGRAM_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs tracking-widest text-brown-400 border-b border-brown-300 pb-px hover:text-brown-500"
-              >
-                @momihogushi_marisa →
-              </a>
-              <p className="text-xs text-greige-400 mt-2">DMでお気軽にご相談ください</p>
-            </div>
-            {LINE_URL && (
-              <div className="border border-sand-200 bg-cream-50 p-6">
-                <p className="text-xs tracking-widest text-brown-400 mb-3">LINE</p>
-                <p className="font-medium text-stone-800 mb-2">LINEでご相談</p>
-                <a
-                  href={LINE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs tracking-widest text-brown-400 border-b border-brown-300 pb-px hover:text-brown-500"
-                >
-                  LINEで開く →
-                </a>
-                <p className="text-xs text-greige-400 mt-2">予約・道案内もお気軽に</p>
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* ===== Access FAQ ===== */}
-      <section className="py-16 bg-sand-100">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="FAQ" ja="アクセスに関するよくある質問" />
-          <div className="mt-8 space-y-4">
-            {accessFaqs.map((faq, i) => (
-              <div key={i} className="border border-sand-200 bg-cream-50 p-6">
-                <p className="text-sm font-medium text-stone-800 mb-3 tracking-wide">
-                  <span className="font-en text-brown-400 mr-2">Q.</span>{faq.q}
-                </p>
-                <p className="text-sm text-stone-700 leading-loose pl-5">{faq.a}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ===== Related Links ===== */}
-      <section className="py-12 bg-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <p className="text-xs tracking-widest text-greige-400 mb-4 uppercase">Related Pages</p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-            {[
-              { label: 'ご予約方法', href: '/reservation', sub: 'Reservation' },
-              { label: '初めての方へ', href: '/first', sub: 'First Visit' },
-              { label: '君津のご案内', href: '/area/kimitsu', sub: 'Area Guide' },
-            ].map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                className="border border-sand-200 p-5 bg-cream-50 hover:border-brown-300 transition-colors"
-              >
-                <p className="font-en text-[10px] tracking-widest text-brown-400 mb-1">{l.sub}</p>
-                <p className="text-sm font-medium text-stone-800 tracking-wide">{l.label} →</p>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ===== CTA ===== */}
-      <section className="py-20 lg:py-28 bg-brown-600 text-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8 text-center">
-          <p className="font-en text-xs tracking-widest text-sand-300 uppercase mb-4">Reservation</p>
-          <h2 className="text-2xl lg:text-3xl font-light tracking-wide mb-6">ご予約はこちらから</h2>
-          <p className="text-sm text-sand-300 leading-loose mb-10">
-            無料駐車場完備。夜0時まで営業・当日予約OK。<br />
-            公式WEB予約またはホットペッパービューティーからかんたんにご予約いただけます。
-          </p>
-          <div className="flex flex-wrap justify-center gap-4">
-            <ReserveButton href={BMERIT_URL} label="WEB予約（公式）" variant="light" size="lg" />
-            <ReserveButton href={HPB_URL} label="ホットペッパーで予約" variant="outline" size="lg" />
-          </div>
-          {LINE_URL && (
-            <div className="mt-6">
-              <a
-                href={LINE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs tracking-widest text-sand-300 border-b border-sand-400 pb-px hover:text-cream-50"
-              >
-                LINEでご相談 →
-              </a>
-            </div>
-          )}
-        </div>
-      </section>
+      <BookingPanel cta="access-bottom" />
     </>
   )
 }

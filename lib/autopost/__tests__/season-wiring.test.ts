@@ -3,8 +3,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { TOPICS, pickTopic, countUnusedTopics, seasonDeferredTopics, type AutoTopic } from '../generate'
 import { buildTopicPrompt, validateCandidates, isRetiredTopic } from '../topics'
+import { PLAN_TOPICS } from '../plan'
 
-const usedAllStatic = TOPICS.map((t) => t.slug)
+// 手の題材と 90 日の計画の題材（2026-12-16 から）を使い終えたあと（自動の題材だけが残る）
+const usedAllStatic = [...TOPICS, ...PLAN_TOPICS].map((t) => t.slug)
 const auto = (slug: string, title: string, tags: string[], createdAt: string): AutoTopic => ({
   title, slug, category: 'beginner', tags, source: 'auto', createdAt, factsUsed: ['hours'], searchIntent: '試験用の検索意図です',
 })

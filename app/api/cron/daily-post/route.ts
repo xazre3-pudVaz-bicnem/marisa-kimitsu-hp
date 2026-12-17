@@ -4,7 +4,7 @@ import { revalidatePath, revalidateTag } from 'next/cache'
 import { BLOB_TAG, isBlobConfigured, runPath, vercelBlobOps } from '@/lib/autopost/blob'
 import { runDailyPost, todayStr, type RunResult } from '@/lib/autopost/generate'
 import { BlobStore } from '@/lib/autopost/store'
-import { AutoTopicStore, TOPIC_MODEL, TOPIC_RUN_BUDGET_MS, failedTopicsToday, recordTopicsRun } from '@/lib/autopost/topics'
+import { AutoTopicStore, TOPIC_MODEL, TOPIC_RUN_BUDGET_MS, failedTopicsRecent, failedTopicsToday, recordTopicsRun } from '@/lib/autopost/topics'
 import { verifyPublishedPage, type PageCheck } from '@/lib/autopost/verify'
 
 /**
@@ -98,8 +98,8 @@ export async function GET(req: Request) {
     result = { status: 'failed', reason: 'BLOB_READ_WRITE_TOKEN が設定されていません（Vercel Blob のストアをつなぐ）', model: '', durationMs: 0 }
   } else {
     const ops = vercelBlobOps()
-    // その日に失敗した題材は選ばない（読めなければ空のまま進める）
-    const avoidTopics = await failedTopicsToday(ops, todayStr()).catch(() => [])
+    // 今日と前の 3 日に失敗した題材は選ばない（同じ題材を毎日いちばん先に試し続けないため。読めなければ空のまま進める）
+    const avoidTopics = await failedTopicsRecent(ops, todayStr()).catch(() => [])
     result = await runDailyPost({
       store: new BlobStore(),
       topics: new AutoTopicStore(ops, { client }),

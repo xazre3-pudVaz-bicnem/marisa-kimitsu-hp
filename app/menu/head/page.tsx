@@ -1,494 +1,445 @@
 ﻿import type { Metadata } from 'next'
+import type { ReactNode } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import SectionHeader from '@/components/ui/SectionHeader'
 import ReserveButton from '@/components/ui/ReserveButton'
-import { HPB_URL, BMERIT_URL } from '@/lib/constants'
+import CourseCards from '@/components/sections/CourseCards'
+import BookingPanel from '@/components/sections/BookingPanel'
+import JsonLd from '@/components/seo/JsonLd'
+import { BMERIT_URL, PHONE, PHONE_TEL, SHOP_INFO } from '@/lib/constants'
+import { coursesBy, courseById, yen, NOMINATION_FEE, MENU_VERIFIED_AT, type Course } from '@/data/menu'
+import { serviceSchema, faqSchema } from '@/lib/schema'
+
+/*
+ * ヘッドケア（ドライヘッドスパ）。料金・時間はすべて data/menu.ts から読む（直書きしない）。
+ * 目・眠り・髪・血の流れなどの結果は書かない（docs/content-rules.md）。何を・どの姿勢で・どこをほぐすかだけを書く
+ */
+
+const PATH = '/menu/head'
+const heads = coursesBy('head')
+const headsets = coursesBy('headset')
+const h15 = courseById('head-15')
+const h30 = courseById('head-30')
+const headsetMin = Math.min(...headsets.map((c) => c.price))
+
+/** 内訳（例：「もみほぐし45分＋ヘッドケア15分」）から、ある項目の分数を読む */
+const partMinutes = (c: Course, label: string) => Number(c.breakdown?.match(new RegExp(`${label}[^＋+\\d]*(\\d+)分`))?.[1] ?? 0)
+const headPart = partMinutes(headsets[0], 'ヘッドケア')
+// ヘッドセットのヘッドケアの時間が、どのコースでも同じか（同じときだけ「どれも○分」と書く）
+const headPartFixed = headPart > 0 && headsets.every((c) => partMinutes(c, 'ヘッドケア') === headPart)
+
+const verifiedLabel = (() => {
+  const [y, m, d] = MENU_VERIFIED_AT.split('-').map(Number)
+  return `${y}年${m}月${d}日`
+})()
+
+const description = `髪を濡らさないドライヘッドスパ（ヘッドケア）。仰向けで頭皮・側頭部・首の付け根をほぐします。${h15.minutes}分${yen(h15.price)}・${h30.minutes}分${yen(h30.price)}、もみほぐしとのヘッドセット${yen(headsetMin)}〜。最終受付${SHOP_INFO.lastOrder}・当日予約可・無料駐車場。`
 
 export const metadata: Metadata = {
-  title: '君津のヘッドケア・頭皮マッサージ｜MARISA 君津店',
-  description:
-    '千葉県君津市のリラクゼーションサロン「MARISA」のヘッドケア。頭皮・側頭部・眼周りを丁寧にケア。15分¥2,000〜30分¥3,000。眼精疲労・頭の重さ・PC疲れに。当日予約OK・夜0時まで営業。',
-  keywords: ['君津 ヘッドスパ', '君津 ヘッドケア', '君津 頭皮マッサージ', '君津 眼精疲労', '君津 頭の重さ'],
+  title: 'ヘッドケア（ドライヘッドスパ）の料金・コース｜MARISA 君津店',
+  description,
+  keywords: ['君津 ドライヘッドスパ', '君津 ヘッドスパ', '君津 ヘッドケア', 'ドライヘッドスパ 30分', 'ヘッドスパ もみほぐし セット', '君津 ヘッドスパ 夜'],
   openGraph: {
-    title: '君津のヘッドケア・頭皮マッサージ｜MARISA 君津店',
-    description: '千葉県君津市「MARISA」のヘッドケア。頭皮・側頭部・眼周りを丁寧にケア。15分¥2,000〜。当日予約OK。',
+    siteName: SHOP_INFO.name,
+    title: 'ヘッドケア（ドライヘッドスパ）の料金・コース｜MARISA 君津店',
+    description,
+    url: PATH,
+    images: [{ url: '/og-image.jpg', width: 1200, height: 630 }],
     locale: 'ja_JP',
     type: 'website',
   },
-  alternates: { canonical: '/menu/head' },
+  twitter: { card: 'summary_large_image' },
+  alternates: { canonical: PATH },
 }
 
-const faqSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: [
-    {
-      '@type': 'Question',
-      name: 'ヘッドケアはどんな方に向いていますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'PC・スマホを長時間使っている方、頭がぼーっとする・重い感じがする方、目の疲れが続いている方、こめかみや頭皮が張った感じがある方に特に向いています。また、「リラックスして眠りにつきたい」という方にも多くご利用いただいています。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '15分と30分の違いは何ですか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: '15分コースは頭皮・側頭部を短時間で集中ケアします。もみほぐしや他のメニューの前後に追加する場合に最適です。30分コースは頭皮・側頭部・眼周りをしっかりケアできる単体コースです。頭の疲れをまとめてリフレッシュしたい方には30分をおすすめしています。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: 'もみほぐしと一緒に受けることはできますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'はい、ヘッドセットコース（もみほぐし＋ヘッドケア）として60分・90分・120分のコースをご用意しています。体のコリと頭の疲れをまとめてケアしたい方に特におすすめです。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '頭皮が敏感でも大丈夫ですか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'はい、頭皮の状態やご希望に合わせて圧を調整いたします。敏感な方・刺激が気になる方はカウンセリングでお知らせください。優しい圧でも十分なリラクゼーション効果を感じていただけます。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '施術はどのような体勢で受けますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'ベッドに横になった体勢で受けていただきます。ヘッドケアは髪を水で濡らしませんので、施術後もヘアスタイルをそのままお帰りいただけます。',
-      },
-    },
-  ],
+const FACTS = [
+  { term: 'ほぐす部位', desc: '頭皮・側頭部・首の付け根。' },
+  { term: '姿勢', desc: 'ベッドに仰向け。' },
+  { term: '髪', desc: '濡らしません（ドライ）。終わったら、そのままお帰りいただけます。' },
+  { term: '服装', desc: '着替えはお店にご用意しています。' },
+  { term: '強さ', desc: 'はじめにご希望をうかがいます。施術の途中でも変えられます。' },
+  {
+    term: '時間',
+    desc: `ヘッドケアだけなら${heads.map((c) => `${c.minutes}分`).join('・')}。${headPartFixed ? `ヘッドセットでは${headPart}分です。` : ''}`,
+  },
+]
+
+/** ヘッドセットの使い分け（コースが増えたときは data/menu.ts のひとことの説明を出す） */
+const HEADSET_USE: Record<string, string> = {
+  'headset-60': '肩・首・背中のもみほぐしと、頭のケアを短めに。',
+  'headset-90': '全身のもみほぐしと、頭のケアを。',
+  'headset-120': '全身を時間をかけてほぐしてから、頭のケアへ。',
 }
 
-const targets = [
-  {
-    label: 'PC・スマホを長時間使っている方',
-    desc: '長時間のモニター作業や画面操作は、目の周囲の筋肉・側頭部・後頭部に慢性的な緊張をもたらします。頭皮からほぐすことで、溜まった疲れをリセットします。',
-  },
-  {
-    label: '頭がぼーっとする・重い感じがする方',
-    desc: '頭皮や側頭部の筋肉の緊張が、頭の重さやぼんやり感の原因になることがあります。頭皮のコリをほぐすことで、頭部の血行が促進されます。',
-  },
-  {
-    label: '目の疲れが続いている方',
-    desc: '眼精疲労は目の周りの筋肉だけでなく、眉間・こめかみ・後頭部の緊張とも深く関係しています。これらをほぐすことで、目の重さや張り感をやわらげます。',
-  },
-  {
-    label: 'こめかみ・頭皮が張った感じがある方',
-    desc: 'こめかみや頭皮の張りは、側頭筋の緊張が原因であることが多いです。指先で丁寧にほぐすことで、頭全体のスッキリ感が得られやすくなります。',
-  },
-  {
-    label: '首から頭にかけて緊張を感じる方',
-    desc: '首の後ろから後頭部にかけての筋肉（後頭下筋群）の緊張は、頭全体の重さや目の疲れにつながります。首から頭への流れを意識したケアを行います。',
-  },
-  {
-    label: 'リラックスして眠りにつきたい方',
-    desc: '頭皮・頭部の緊張が解れると副交感神経が優位になりやすく、深い眠りにつきやすくなる方が多いです。就寝前のリラックスケアとして人気です。',
-  },
-  {
-    label: '仕事後に気持ちを切り替えたい方',
-    desc: 'ヘッドケアは心理的なリフレッシュ効果も高く、仕事モードから切り替えたいときに最適です。仕事帰りの立ち寄りにも使いやすいメニューです。',
-  },
-  {
-    label: 'ヘッドケアを短時間で体験したい方',
-    desc: '15分コースでも十分なリフレッシュ感を得られます。「まずは試してみたい」という方にも気軽にお越しいただけます。',
-  },
-  {
-    label: '全身ほぐしに加えて頭もケアしたい方',
-    desc: 'もみほぐしだけでは物足りないという方に。ヘッドセットコースで体と頭を同時にケアすることができます。',
-  },
-  {
-    label: '集中力が続かなくなってきた方',
-    desc: '頭部の血行を促進することで、頭がクリアになりやすくなります。集中力の低下が気になる方・午後の仕事前のリフレッシュにもご利用いただいています。',
-  },
+const TIME_GUIDE: { c: Course; label: string; use: string }[] = [
+  { c: h15, label: `${h15.minutes}分`, use: '頭だけを、短い時間でほぐしたいときに。' },
+  { c: h30, label: `${h30.minutes}分`, use: '頭皮・側頭部・首の付け根まで、時間をかけてほぐしたいときに。' },
+  ...headsets.map((c) => ({
+    c,
+    label: `ヘッドセット ${c.minutes}分`,
+    use: `${HEADSET_USE[c.id] ?? c.summary}（${c.breakdown}）`,
+  })),
 ]
 
-const techniques = [
-  {
-    area: '頭皮全体',
-    desc: '指の腹を使い、頭皮を丁寧にほぐします。頭皮の血行を促進し、筋肉の緊張をやわらげます。',
-  },
-  {
-    area: 'こめかみ・側頭部',
-    desc: '側頭筋は歯を食いしばる動作にも関わる筋肉で、ストレスや緊張で硬くなりやすい部位です。親指を使ってじっくりほぐします。',
-  },
-  {
-    area: '後頭部・後頭下筋群',
-    desc: '首の付け根から後頭部にかけての筋肉群は、頭の重さや眼精疲労と深く関係しています。ここをほぐすことで頭全体がスッキリしやすくなります。',
-  },
-  {
-    area: '眼の周り・眉上',
-    desc: '眼周りの筋肉（眼輪筋）や眉の上のポイントは、眼精疲労や頭痛と関連が深い部位です。優しい圧で丁寧にアプローチします。',
-  },
+const STEPS = [
+  { title: '受付', desc: 'ご予約のお名前をお伝えください。駐車場は無料です（店舗前・店舗裏）。' },
+  { title: 'お着替え', desc: '着替えはお店にご用意しています。' },
+  { title: 'ご希望の確認', desc: '強さの好みと、長めにほぐしてほしい所（頭のてっぺん・側頭部・首の付け根など）をうかがいます。' },
+  { title: '施術', desc: 'ベッドに仰向けになり、頭皮・側頭部・首の付け根を手でほぐします。' },
+  { title: 'お会計', desc: `髪は濡れていないので、そのままお会計へ。${SHOP_INFO.payment.join('・')}が使えます。` },
 ]
 
-const steps = [
+const linkClass = 'text-brown-600 border-b border-brown-300 pb-px hover:text-brown-500'
+
+const NOTES: { term: string; desc: ReactNode }[] = [
   {
-    step: '01',
-    title: 'ご予約',
-    desc: 'WEB予約（ホットペッパービューティー）または当日のご来店受付。',
+    term: '強さの調整',
+    desc: '頭は、人によって心地よい強さがちがいます。はじめにご希望をうかがい、途中でも変えられます。',
   },
   {
-    step: '02',
-    title: 'ご来店・受付',
-    desc: 'スタッフがお迎えします。施術着へのお着替えをご案内します。',
+    term: '指名料',
+    desc: (
+      <>
+        スタッフを指名する場合は、指名料{yen(NOMINATION_FEE)}がかかります。
+        <Link href="/staff" className={`ml-1 ${linkClass}`}>
+          スタッフ紹介
+        </Link>
+      </>
+    ),
   },
   {
-    step: '03',
-    title: 'カウンセリング',
-    desc: '頭の状態・気になる部位・圧の強さのご希望をお聞きします。頭皮が敏感な方もお知らせください。',
+    term: 'ペアでのご予約',
+    desc: (
+      <>
+        ベッドは{SHOP_INFO.beds}台です。お二人以上で同じ時間に受けたいときは、あらかじめお電話（
+        <a href={PHONE_TEL} className={linkClass}>
+          {PHONE}
+        </a>
+        ）でご確認ください。
+      </>
+    ),
   },
-  {
-    step: '04',
-    title: '施術',
-    desc: 'ベッドに横になった体勢で、頭皮・側頭部・眼周りを丁寧にほぐします。施術中も圧の調整は随時可能です。',
-  },
-  {
-    step: '05',
-    title: 'お会計',
-    desc: '施術後は髪が乱れることがないため、そのままお帰りいただけます。次回のご予約もこちらで承ります。',
-  },
+  { term: '受けられない場合', desc: '妊娠中の方・おけがのある方・咳やくしゃみが続いている方は、お断りする場合があります。' },
+  { term: '体調について', desc: '痛み・しびれ・発熱など体調に不安があるときは、施術を控えて医療機関にご相談ください。' },
 ]
 
+// このページだけの質問（FAQPage は、ページに見えている質問と同じ文だけ）
 const faqs = [
   {
-    q: 'ヘッドケアはどんな方に向いていますか？',
-    a: 'PC・スマホを長時間使っている方、頭がぼーっとする・重い感じがする方、目の疲れが続いている方、こめかみや頭皮が張った感じがある方に特に向いています。また「リラックスして眠りにつきたい」「気持ちをリフレッシュしたい」という方にも多くご利用いただいています。',
+    q: 'ドライヘッドスパとヘッドケアは、同じものですか？',
+    a: '同じメニューです。髪を濡らさずに頭をほぐすメニューを、MARISAでは「ヘッドケア」と呼んでいます。',
   },
   {
-    q: '15分と30分の違いは何ですか？',
-    a: '15分コースは頭皮・側頭部を短時間で集中ケアします。もみほぐしや他のメニューの追加オプションとして受ける場合に最適です。30分コースは頭皮・側頭部に加えて眼周り・後頭部もしっかりケアできる単体コースです。頭の疲れをまとめてリフレッシュしたい方には30分をおすすめしています。',
+    q: '髪は濡れますか？ 終わったあと、そのまま出かけられますか？',
+    a: '髪は濡らしません。ドライのヘッドケアなので、終わったらそのままお帰りいただけます。',
   },
   {
-    q: 'もみほぐしと一緒に受けることはできますか？',
-    a: 'はい、ヘッドセットコース（もみほぐし＋ヘッドケア）として60分・90分・120分のコースをご用意しています。「肩こりも眼精疲労もどちらも気になる」という方に特に好評です。体のコリと頭の疲れをまとめてケアできます。',
+    q: `${h15.minutes}分と${h30.minutes}分は、何がちがいますか？`,
+    a: `${h15.minutes}分は、頭を短い時間でほぐすコースです。${h30.minutes}分は、頭皮・側頭部・首の付け根まで、時間をかけてほぐします。`,
   },
   {
-    q: '頭皮が敏感でも大丈夫ですか？',
-    a: 'はい、頭皮の状態やご希望に合わせて圧を丁寧に調整いたします。敏感な方・刺激が気になる方はカウンセリングでお知らせください。優しい圧でも十分なリラクゼーション効果を感じていただけます。',
+    q: '肩や背中も、いっしょにほぐしてもらえますか？',
+    a: `もみほぐしとヘッドケアを組み合わせた「ヘッドセット」があります。時間は${headsets
+      .map((c) => `${c.minutes}分`)
+      .join('・')}です。${headPartFixed ? `ヘッドケアは、どれも${headPart}分です。` : ''}料金は${headsets
+      .map((c) => `${c.minutes}分${yen(c.price)}`)
+      .join('・')}（税込）です。`,
+  },
+]
+
+const RELATED = [
+  {
+    title: 'ほかのメニュー',
+    links: [
+      { label: 'セットコース（ヘッドセット・足つぼセット）', href: '/menu/set' },
+      { label: 'もみほぐし（ボディケア）', href: '/menu/body-care' },
+      { label: '足つぼ・リフレクソロジー', href: '/menu/foot' },
+      { label: 'メニュー・料金の一覧', href: '/menu' },
+    ],
   },
   {
-    q: '施術はどのような体勢で受けますか？',
-    a: 'ベッドに横になった体勢で受けていただきます。ヘッドケアは髪を水で濡らしませんので、施術後もヘアスタイルをそのままにお帰りいただけます。仕事帰りや外出前でも気軽にご利用いただけます。',
+    title: 'ガイド',
+    links: [
+      { label: 'ドライヘッドスパ（ヘッドケア）とは', href: '/guide/head-care' },
+      { label: 'コースの選び方', href: '/guide/course-selection' },
+      { label: '初めての方へ', href: '/first' },
+    ],
+  },
+  {
+    title: '部位・場面から選ぶ',
+    links: [
+      { label: '目元・頭まわり', href: '/symptom/eye-fatigue' },
+      { label: 'デスクワークのあと', href: '/symptom/desk-work' },
+      { label: '仕事帰りに', href: '/scene/after-work' },
+      { label: `夜遅くに（最終受付${SHOP_INFO.lastOrder}）`, href: '/scene/night' },
+    ],
   },
 ]
 
 export default function HeadPage() {
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+      <JsonLd
+        data={[
+          serviceSchema({
+            name: 'ヘッドケア（ドライヘッドスパ）',
+            path: PATH,
+            description: `髪を濡らさないドライのヘッドケア（ドライヘッドスパ）。仰向けで、頭皮・側頭部・首の付け根を手でほぐします。${heads
+              .map((c) => `${c.minutes}分`)
+              .join('・')}。`,
+            courses: heads,
+            serviceType: 'ドライヘッドスパ',
+          }),
+          faqSchema(faqs),
+        ]}
       />
 
-      {/* ===== Page Header ===== */}
-      <div className="bg-sand-100 pt-28 pb-12 lg:pt-36 lg:pb-16">
+      {/* ===== Hero ===== */}
+      <div className="bg-sand-100 pt-28 pb-12 lg:pt-36 lg:pb-16" data-cta="head-hero">
         <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <Breadcrumb items={[{ label: 'メニュー・料金', href: '/menu' }, { label: 'ヘッドケア' }]} />
-          <div className="mt-4">
-            <p className="font-en text-xs tracking-widest uppercase text-brown-400 mb-3">Head Care</p>
-            <h1 className="text-3xl lg:text-4xl font-light tracking-wide text-stone-800">
-              ヘッドケア・頭皮マッサージ
-            </h1>
-            <p className="mt-4 text-stone-700 text-sm leading-loose max-w-2xl">
-              スマートフォン・PC作業・デスクワークで頭や目が疲れていませんか。MARISAのヘッドケアは、頭皮・側頭部・こめかみ・眼周りを中心にほぐし、頭の重さ・眼精疲労・集中力の低下をやわらげます。ヘッドケア単体（15分¥2,000〜30分¥3,000）のほか、もみほぐしとのセットコースもご用意。当日予約OK・夜0時まで営業・無料駐車場完備。
+          <Breadcrumb items={[{ label: 'メニュー・料金', href: '/menu' }, { label: 'ヘッドケア（ドライヘッドスパ）' }]} />
+          <div className="mt-4 max-w-2xl">
+            <p className="font-en text-xs tracking-widest uppercase text-brown-600 mb-3">Head Care / Dry Head Spa</p>
+            <h1 className="text-3xl lg:text-4xl font-light tracking-wide text-stone-800">ヘッドケア（ドライヘッドスパ）</h1>
+            <p className="mt-5 text-stone-700 text-sm leading-loose">
+              髪を濡らさずに、頭をほぐすメニューです。
+              仰向けで、頭皮・側頭部・首の付け根を手でほぐします。
+              終わったら、そのままお帰りいただけます。
             </p>
+            <dl className="mt-5 space-y-1 text-sm text-stone-800">
+              <div className="flex flex-wrap items-baseline gap-x-3">
+                <dt>ヘッドケア</dt>
+                <dd>
+                  {heads.map((c, i) => (
+                    <span key={c.id}>
+                      {i > 0 && <span className="mx-2 text-stone-600">／</span>}
+                      {c.minutes}分 <span className="font-en text-xl text-brown-600">{yen(c.price)}</span>
+                    </span>
+                  ))}
+                </dd>
+              </div>
+              <div className="flex flex-wrap items-baseline gap-x-3">
+                <dt>もみほぐしとのヘッドセット</dt>
+                <dd>
+                  <span className="font-en text-xl text-brown-600">{yen(headsetMin)}</span>〜
+                </dd>
+              </div>
+            </dl>
+            <p className="mt-2 text-xs text-stone-600 leading-relaxed">
+              料金は税込。営業 {SHOP_INFO.hours}。当日のご予約も受け付けています。{SHOP_INFO.parking}。
+            </p>
+            <div className="mt-6 flex flex-col sm:flex-row sm:items-center gap-4">
+              <ReserveButton href={BMERIT_URL} label="空き状況を見る・予約する" cta="head-hero" />
+              <a href={PHONE_TEL} className={`self-start sm:self-auto text-sm ${linkClass}`}>
+                電話する（{PHONE}）
+              </a>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* ===== Head Care Image ===== */}
-      <section className="bg-stone-900">
-        <div className="max-w-7xl mx-auto">
-          <div className="grid grid-cols-2 gap-0.5">
-            <div className="relative aspect-[16/7] overflow-hidden">
-              <Image src="/LINE_ALBUM_もみほぐしMARISA_260615_25.jpg" alt="君津 ヘッドケア 眼精疲労 施術" fill className="object-cover" />
-            </div>
-            <div className="relative aspect-[16/7] overflow-hidden">
-              <Image src="/LINE_ALBUM_もみほぐしMARISA_260615_26.jpg" alt="君津 ヘッドマッサージ 頭皮ケア" fill className="object-cover" />
-            </div>
+      {/* ===== Photos ===== */}
+      <div className="bg-stone-900">
+        <div className="max-w-7xl mx-auto grid grid-cols-2 gap-0.5">
+          <div className="relative aspect-[4/3] lg:aspect-[16/9] overflow-hidden">
+            <Image
+              src="/LINE_ALBUM_もみほぐしMARISA_260615_25.jpg"
+              alt="タオルをかけて仰向けになったお客様の頭を、両手で包むようにほぐしている様子"
+              fill
+              className="object-cover"
+              sizes="(max-width: 1280px) 50vw, 640px"
+            />
+          </div>
+          <div className="relative aspect-[4/3] lg:aspect-[16/9] overflow-hidden">
+            <Image
+              src="/LINE_ALBUM_もみほぐしMARISA_260615_16.jpg"
+              alt="ベッドに仰向けになったお客様の首の後ろに、スタッフが手を添えている様子"
+              fill
+              className="object-cover"
+              sizes="(max-width: 1280px) 50vw, 640px"
+            />
           </div>
         </div>
-      </section>
+      </div>
 
       {/* ===== About ===== */}
       <section className="py-16 lg:py-24 bg-cream-50">
         <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="About"
-            ja="MARISAのヘッドケアとは"
-          />
-          <div className="mt-8 space-y-5 text-sm text-stone-700 leading-loose">
+          <SectionHeader en="About" ja="ヘッドケアで、おこなうこと" />
+          <div className="mt-8 space-y-4 text-sm text-stone-700 leading-loose">
+            <p>ドライヘッドスパは、髪を濡らさずに頭をほぐすメニューです。MARISA 君津店では「ヘッドケア」と呼んでいます。</p>
+            <p>ベッドに仰向けになり、頭皮・側頭部（耳の上のあたり）・首の付け根を、手でほぐします。</p>
+            <p>髪を濡らさないので、終わったあとに髪を乾かす時間はいりません。</p>
+            <p>仕事帰りにも、このあと出かける日にも、寄りやすいメニューです。</p>
             <p>
-              現代の生活では、スマートフォンやパソコンの使用が日常化し、目や頭部への負担が増え続けています。長時間の画面作業は、眼球を動かす筋肉だけでなく、側頭部・後頭部・首の後ろの筋肉にも大きな緊張をもたらします。この緊張が慢性化すると、頭の重さ・目の疲れ・集中力の低下・睡眠の質の低下につながることがあります。
-            </p>
-            <p>
-              MARISA 君津店のヘッドケアは、頭皮・側頭筋・後頭下筋群・眼輪筋など、頭部にある筋肉群を丁寧にほぐす施術です。指先や手のひらを使って適度な圧で刺激することで、頭部の血行を促進し、筋肉の緊張をやわらげます。シャンプーや水を使わないドライの施術のため、施術後もそのままお出かけいただけます。
-            </p>
-            <p>
-              「頭が重い」「目の奥がじんわり疲れている」「集中できない」「夜なかなか寝付けない」という方に多くご利用いただいています。ヘッドケア単体（15分・30分）のほか、もみほぐしと組み合わせたヘッドセットコース（60分・90分・120分）もご用意しています。
-            </p>
-            <p>
-              ヘッドケアは着替えたままでも受けられる施術ですが、MARISA では施術着へのお着替えをご案内しており、よりリラックスした状態で施術を受けていただけます。頭皮・眼周り・こめかみを丁寧にほぐし、施術後のスッキリ感をぜひ体感してください。
+              ヘッドケアだけでも、
+              <Link href="/menu/body-care" className={linkClass}>
+                もみほぐし
+              </Link>
+              と組み合わせた「ヘッドセット」でも受けられます。
             </p>
           </div>
-        </div>
-      </section>
-
-      {/* ===== Techniques ===== */}
-      <section className="py-16 lg:py-24 bg-cream-100">
-        <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="Technique"
-            ja="施術の特徴・ほぐす部位"
-            lead="ヘッドケアでアプローチする主な部位をご紹介します。"
-          />
-          <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-5">
-            {techniques.map((t) => (
-              <div key={t.area} className="border border-sand-200 p-6 bg-cream-50">
-                <h3 className="text-sm font-medium text-stone-800 mb-2 tracking-wide">{t.area}</h3>
-                <p className="text-sm text-stone-700 leading-loose">{t.desc}</p>
+          <dl className="mt-10 grid sm:grid-cols-2 gap-px bg-sand-200 border border-sand-200">
+            {FACTS.map((f) => (
+              <div key={f.term} className="bg-cream-50 p-5">
+                <dt className="text-xs tracking-widest text-brown-600 mb-1">{f.term}</dt>
+                <dd className="text-sm text-stone-700 leading-relaxed">{f.desc}</dd>
               </div>
             ))}
-          </div>
-          <div className="mt-8 border border-sand-200 bg-sand-100 p-6">
-            <p className="text-sm text-stone-700 leading-loose">
-              ヘッドケアでは頭部全体を丁寧にほぐしながら、特に気になる部位には念入りにアプローチします。カウンセリング時に「こめかみが特につらい」「眼周りを重点的に」など、ご要望をお知らせください。首から頭皮への流れを意識した施術で、全体的なほぐれ感を高めます。
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* ===== Who Is It For ===== */}
-      <section className="py-16 lg:py-24 bg-cream-50">
-        <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="Recommended For"
-            ja="こんな方におすすめ"
-            lead="ヘッドケアが特に喜ばれているお客様のタイプをご紹介します。"
-          />
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-5 max-w-4xl">
-            {targets.map((t) => (
-              <div key={t.label} className="border border-sand-200 bg-cream-50 p-5">
-                <div className="flex items-start gap-3 mb-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-brown-400 mt-1.5 shrink-0" />
-                  <h3 className="text-sm font-medium text-stone-800 leading-snug">{t.label}</h3>
-                </div>
-                <p className="text-xs text-stone-700 leading-loose pl-4">{t.desc}</p>
-              </div>
-            ))}
-          </div>
+          </dl>
         </div>
       </section>
 
       {/* ===== Courses ===== */}
-      <section className="py-16 lg:py-24 bg-sand-100">
-        <div className="max-w-7xl mx-auto px-5 lg:px-8">
+      <section className="py-16 lg:py-24 bg-sand-100" id="courses">
+        <div className="max-w-6xl mx-auto px-5 lg:px-8">
           <SectionHeader
-            en="Course"
-            ja="コース・料金"
-            centered
+            en="Courses"
+            ja="料金・コース"
+            lead="料金はすべて税込です。予約の画面でコースを選ぶと、空き状況を確かめられます。"
           />
-          <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto">
-            <div className="bg-cream-50 border border-sand-200 p-7">
-              <h2 className="text-base font-medium text-stone-800 mb-1 tracking-wide">ヘッドケア 15分</h2>
-              <p className="font-en text-2xl text-brown-400 mb-4 font-light">¥2,000</p>
-              <p className="text-sm text-stone-700 leading-loose mb-6">
-                頭皮・側頭部を短時間で集中ケア。仕事の合間や帰宅前のリフレッシュに。もみほぐしの追加オプションとしても人気です。
-              </p>
-              <ReserveButton href={BMERIT_URL} label="このコースで予約" size="sm" variant="outline" />
-            </div>
-            <div className="bg-cream-50 border border-brown-300 p-7 relative">
-              <span className="absolute top-4 right-4 text-[10px] tracking-widest bg-brown-400 text-cream-50 px-2.5 py-1">おすすめ</span>
-              <h2 className="text-base font-medium text-stone-800 mb-1 tracking-wide">ヘッドケア 30分</h2>
-              <p className="font-en text-2xl text-brown-400 mb-4 font-light">¥3,000</p>
-              <p className="text-sm text-stone-700 leading-loose mb-6">
-                頭皮・側頭部・眼周りを丁寧にケアする定番コース。頭の重さ・眼精疲労をまとめてリフレッシュしたい方に。
-              </p>
-              <ReserveButton href={BMERIT_URL} label="このコースで予約" size="sm" variant="outline" />
-            </div>
-            <div className="bg-sand-100 border border-sand-200 p-7">
-              <p className="text-xs tracking-widest text-greige-400 uppercase mb-3">Recommended</p>
-              <h2 className="text-base font-medium text-stone-800 mb-2 tracking-wide">セットコースもおすすめ</h2>
-              <p className="text-sm text-stone-700 leading-loose mb-4">
-                ヘッドケアともみほぐしを組み合わせたヘッドセットコース（60分¥5,400〜）。体のコリと頭の疲れをまとめてケアしたい方はセットがおすすめです。
-              </p>
-              <Link
-                href="/menu/set"
-                className="text-xs tracking-widest text-brown-400 border-b border-brown-300 pb-px hover:text-brown-500"
-              >
-                セットコースを見る →
-              </Link>
-            </div>
+          <h3 className="mt-10 text-base font-medium text-stone-800 tracking-wide">ヘッドケア（単体）</h3>
+          <div className="mt-4 max-w-4xl">
+            <CourseCards ids={heads.map((c) => c.id)} cta="head-courses" columns={2} showDetailLink={false} />
           </div>
-          <p className="mt-6 text-xs text-greige-400 text-center">
-            ※ 表示価格は税込みです。
+          <h3 className="mt-12 text-base font-medium text-stone-800 tracking-wide">ヘッドセット（もみほぐし＋ヘッドケア）</h3>
+          <p className="mt-2 text-sm text-stone-700 leading-relaxed">
+            もみほぐしに、ヘッドケア{headPartFixed ? `${headPart}分` : ''}を組み合わせたコースです。
+          </p>
+          <div className="mt-4">
+            <CourseCards ids={headsets.map((c) => c.id)} cta="head-headset-courses" columns={3} />
+          </div>
+          <p className="mt-6 text-xs text-stone-600 leading-relaxed">
+            料金は{verifiedLabel}に、公式WEB予約とホットペッパービューティーの掲載で確かめたものです。
+            スタッフを指名する場合は、指名料{yen(NOMINATION_FEE)}がかかります。
           </p>
         </div>
       </section>
 
-      {/* ===== How to Choose a Course ===== */}
+      {/* ===== 時間の選び方 ===== */}
       <section className="py-16 lg:py-24 bg-cream-50">
         <div className="max-w-3xl mx-auto px-5 lg:px-8">
           <SectionHeader
-            en="Guide"
-            ja="コース時間の選び方"
-            lead="迷ったときはこちらを参考にしてください。"
+            en="How to Choose"
+            ja="時間の選び方"
+            lead="頭だけなら単体のヘッドケア。肩や背中もほぐしたい日は、ヘッドセットを。"
           />
-          <div className="mt-10 space-y-4">
-            <div className="border border-sand-200 bg-cream-50 p-5">
-              <div className="flex items-start gap-4">
-                <span className="font-en text-xl text-brown-400 font-light shrink-0">15分</span>
-                <div>
-                  <p className="text-sm font-medium text-stone-800 mb-1">お手軽な頭皮リフレッシュ・追加オプションに</p>
-                  <p className="text-xs text-stone-700 leading-loose">もみほぐしや他のメニューの前後に追加する場合に最適。「ちょっとだけ頭もほぐしたい」という方に人気のコースです。</p>
-                </div>
-              </div>
-            </div>
-            <div className="border border-brown-300 bg-cream-50 p-5">
-              <div className="flex items-start gap-4">
-                <span className="font-en text-xl text-brown-400 font-light shrink-0">30分</span>
-                <div>
-                  <p className="text-sm font-medium text-stone-800 mb-1">頭皮・側頭部・眼周りをしっかりケアしたい方に</p>
-                  <p className="text-xs text-stone-700 leading-loose">ヘッドケア単体の定番コース。頭の重さ・眼精疲労・こめかみの張りが気になる方に最適。施術後のスッキリ感が好評です。</p>
-                </div>
-              </div>
-            </div>
-            <div className="border border-sand-200 bg-sand-100 p-5">
-              <div className="flex items-start gap-4">
-                <span className="font-en text-xl text-brown-400 font-light shrink-0 leading-tight">ヘッド<br />セット</span>
-                <div>
-                  <p className="text-sm font-medium text-stone-800 mb-1">体と頭を同時にケアしたい方に（60分〜）</p>
-                  <p className="text-xs text-stone-700 leading-loose">もみほぐし＋ヘッドケアのセットコース（60分¥5,400〜120分¥8,700）。「肩こりも眼精疲労も両方つらい」という方に特に人気です。</p>
-                </div>
-              </div>
-            </div>
-          </div>
+          <table className="mt-8 w-full text-sm border-t border-sand-200">
+            <caption className="sr-only">ヘッドケアとヘッドセットの選び方と料金</caption>
+            <tbody>
+              {TIME_GUIDE.map(({ c, label, use }) => (
+                <tr key={c.id} className="border-b border-sand-200">
+                  <th scope="row" className="py-4 pr-4 text-left align-top w-28 sm:w-40">
+                    <span className="block font-medium text-stone-800">{label}</span>
+                    <span className="block mt-1 text-xs font-normal text-stone-600">予約の枠 約{c.slotMinutes}分</span>
+                  </th>
+                  <td className="py-4 pr-4 text-stone-700 align-top leading-relaxed">{use}</td>
+                  <td className="py-4 text-right font-en text-base text-brown-600 whitespace-nowrap align-top">{yen(c.price)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-8 text-sm text-stone-700 leading-loose">
+            ヘッドセットのくわしい内訳と、足つぼセットとのくらべ方は、
+            <Link href="/menu/set" className={linkClass}>
+              セットコース
+            </Link>
+            のページにまとめています。
+          </p>
         </div>
       </section>
 
-      {/* ===== Difference from Body Care ===== */}
-      <section className="py-16 bg-cream-100">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="Difference"
-            ja="もみほぐしとの違い"
-          />
-          <div className="mt-8 space-y-5 text-sm text-stone-700 leading-loose">
-            <p>
-              もみほぐしは首・肩・背中・腰・脚など体幹部や四肢の筋肉を中心にほぐす施術です。一方ヘッドケアは、頭皮・側頭部・後頭部・眼周りに特化した施術です。施術する部位・アプローチが異なるため、お悩みに合わせてどちらか、またはセットでお選びいただくことをおすすめします。
-            </p>
-            <p>
-              「肩こりと眼精疲労が両方つらい」「首から頭にかけて全部ほぐしたい」という方には、もみほぐしとヘッドケアを組み合わせたヘッドセットコースが最適です。体と頭を同時にケアすることで、より高いリラックス効果を実感していただけます。
-            </p>
-          </div>
-          <div className="mt-8 grid grid-cols-2 gap-4">
-            <div className="border border-sand-200 bg-cream-50 p-5">
-              <p className="text-xs tracking-widest text-greige-400 mb-2">Body Care</p>
-              <p className="text-sm font-medium text-stone-800 mb-2">もみほぐし</p>
-              <p className="text-xs text-stone-700 leading-loose">首・肩・背中・腰・脚の筋肉をほぐす</p>
-            </div>
-            <div className="border border-brown-300 bg-cream-50 p-5">
-              <p className="text-xs tracking-widest text-brown-400 mb-2">Head Care</p>
-              <p className="text-sm font-medium text-stone-800 mb-2">ヘッドケア</p>
-              <p className="text-xs text-stone-700 leading-loose">頭皮・側頭部・眼周りをほぐす</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ===== Flow ===== */}
+      {/* ===== 施術の流れ ===== */}
       <section className="py-16 lg:py-24 bg-sand-100">
         <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="Flow"
-            ja="施術の流れ"
-            lead="初めての方も安心してご来店いただけます。"
-          />
-          <div className="mt-10 space-y-4">
-            {steps.map((s) => (
-              <div key={s.step} className="flex items-start gap-5 border border-sand-200 bg-cream-50 p-5">
-                <span className="font-en text-2xl text-brown-400 font-light shrink-0">{s.step}</span>
+          <SectionHeader en="Flow" ja="施術の流れ" lead={`受付からお会計まで、${STEPS.length}つのステップです。`} />
+          <ol className="mt-10 space-y-4">
+            {STEPS.map((s, i) => (
+              <li key={s.title} className="flex items-start gap-5 border border-sand-200 bg-cream-50 p-5">
+                <span className="font-en text-2xl text-brown-500 font-light shrink-0" aria-hidden="true">
+                  {String(i + 1).padStart(2, '0')}
+                </span>
                 <div>
-                  <p className="text-sm font-medium text-stone-800 mb-1 tracking-wide">{s.title}</p>
-                  <p className="text-xs text-stone-700 leading-loose">{s.desc}</p>
+                  <h3 className="text-sm font-medium text-stone-800 mb-1 tracking-wide">{s.title}</h3>
+                  <p className="text-sm text-stone-700 leading-relaxed">{s.desc}</p>
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
+          </ol>
+          <p className="mt-6 text-sm">
+            <Link href="/access" className={linkClass}>
+              道順・駐車場の案内
+            </Link>
+          </p>
         </div>
       </section>
 
-      {/* ===== Related Symptoms ===== */}
-      <section className="py-14 bg-cream-50">
-        <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <p className="text-xs tracking-widest text-greige-400 uppercase mb-4">Related Symptoms</p>
-          <p className="text-sm text-stone-700 mb-6">ヘッドケアに関連するお悩みを症状別にご紹介しています。</p>
-          <div className="flex flex-wrap gap-4">
-            {[
-              { label: '眼精疲労・頭の重さ', href: '/symptom/eye-fatigue' },
-              { label: '首こり', href: '/symptom/neck' },
-              { label: '頭痛・頭の重さ', href: '/symptom/headache' },
-              { label: 'デスクワーク疲れ', href: '/symptom/desk-work' },
-              { label: '君津でマッサージをお探しの方', href: '/area/kimitsu' },
-            ].map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="border border-sand-200 bg-cream-50 py-4 px-6 text-sm text-stone-700 tracking-wide hover:border-brown-300 hover:text-brown-500 transition-colors"
-              >
-                {item.label} →
-              </Link>
+      {/* ===== ご予約の前に ===== */}
+      <section className="py-16 lg:py-24 bg-cream-50" data-cta="head-notes">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="Before You Book" ja="ご予約の前に" />
+          <dl className="mt-8 divide-y divide-sand-200 border-y border-sand-200">
+            {NOTES.map((n) => (
+              <div key={n.term} className="py-4 grid sm:grid-cols-[9rem_1fr] gap-1 sm:gap-6">
+                <dt className="text-sm font-medium text-stone-800">{n.term}</dt>
+                <dd className="text-sm text-stone-700 leading-relaxed">{n.desc}</dd>
+              </div>
             ))}
-          </div>
+          </dl>
         </div>
       </section>
 
       {/* ===== FAQ ===== */}
       <section className="py-16 lg:py-24 bg-cream-100">
         <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="FAQ"
-            ja="よくあるご質問"
-          />
-          <div className="mt-10 space-y-6">
-            {faqs.map((faq, i) => (
-              <div key={i} className="border border-sand-200 bg-cream-50 p-6">
-                <p className="text-sm font-medium text-stone-800 mb-3 tracking-wide">
-                  <span className="font-en text-brown-400 mr-2">Q.</span>
-                  {faq.q}
-                </p>
-                <p className="text-sm text-stone-700 leading-loose pl-5">{faq.a}</p>
+          <SectionHeader en="FAQ" ja="ヘッドケアのよくある質問" />
+          <div className="mt-10 space-y-5">
+            {faqs.map((f) => (
+              <div key={f.q} className="border border-sand-200 bg-cream-50 p-6">
+                <h3 className="text-sm font-medium text-stone-800 mb-3 tracking-wide leading-relaxed">
+                  <span className="font-en text-brown-500 mr-2" aria-hidden="true">
+                    Q.
+                  </span>
+                  {f.q}
+                </h3>
+                <p className="text-sm text-stone-700 leading-loose pl-5">{f.a}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-6 text-sm">
+            <Link href="/faq" className={linkClass}>
+              よくある質問をすべて見る
+            </Link>
+          </p>
+        </div>
+      </section>
+
+      {/* ===== 関連するページ ===== */}
+      <section className="py-16 lg:py-20 bg-cream-50">
+        <div className="max-w-5xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="Related" ja="あわせて見たいページ" />
+          <div className="mt-8 grid sm:grid-cols-2 lg:grid-cols-3 gap-8">
+            {RELATED.map((g) => (
+              <div key={g.title}>
+                <h3 className="text-sm font-medium text-stone-800 tracking-wide mb-3">{g.title}</h3>
+                <ul className="space-y-2.5">
+                  {g.links.map((l) => (
+                    <li key={l.href}>
+                      <Link href={l.href} className={`text-sm ${linkClass}`}>
+                        {l.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ===== CTA ===== */}
-      <section className="py-20 lg:py-28 bg-brown-600 text-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8 text-center">
-          <p className="font-en text-xs tracking-widest text-sand-300 uppercase mb-4">Reservation</p>
-          <h2 className="text-2xl lg:text-3xl font-light tracking-wide mb-6">
-            ご予約はこちらから
-          </h2>
-          <p className="text-sm text-sand-300 leading-loose mb-10">
-            夜0時まで営業中・当日予約OK・無料駐車場完備。<br />
-            君津でヘッドケア・頭皮マッサージをお探しの方は、ぜひもみほぐし・MARISAへ。
-          </p>
-          <div className="flex flex-wrap justify-center gap-4">
-            <ReserveButton href={BMERIT_URL} label="WEB予約（公式）" variant="light" size="lg" />
-            <ReserveButton href={HPB_URL} label="ホットペッパーで予約" variant="outline" size="lg" />
-          </div>
-        </div>
-      </section>
+      <BookingPanel cta="head-bottom" />
     </>
   )
 }

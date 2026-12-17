@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   return {
     title: `${name}の記事一覧｜MARISA 君津店 ブログ`,
-    description: `もみほぐしMARISA 君津店のブログ「${name}」カテゴリの記事一覧。君津のマッサージ・リラクゼーションに関する情報をお届けします。`,
+    description: `もみほぐしMARISA 君津店のブログ「${name}」の記事一覧。もみほぐし・リラクゼーションの選び方や過ごし方をまとめています。`,
     alternates: { canonical: `/blog/category/${category}` },
   }
 }
@@ -36,7 +36,8 @@ export default async function BlogCategoryPage({ params }: Props) {
   const posts = await getPostsByCategory(category)
   const categoryName = CATEGORY_NAMES[category]
 
-  if (!categoryName) notFound()
+  // 記事が無いカテゴリは出さない（中身の無いページを作らない）
+  if (!categoryName || posts.length === 0) notFound()
 
   const allCategories = await getCategories()
 

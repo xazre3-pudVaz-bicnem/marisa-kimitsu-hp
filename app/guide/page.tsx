@@ -2,167 +2,225 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import SectionHeader from '@/components/ui/SectionHeader'
-import ReserveButton from '@/components/ui/ReserveButton'
-import { HPB_URL } from '@/lib/constants'
+import BookingPanel from '@/components/sections/BookingPanel'
+import JsonLd from '@/components/seo/JsonLd'
+import { faqSchema } from '@/lib/schema'
+import { PHONE, SHOP_INFO } from '@/lib/constants'
+import { MENU_VERIFIED_AT } from '@/data/menu'
+
+/*
+ * ガイドの一覧（2026-12-16 に作り直し）。ガイドは6本：
+ * もみほぐしとは（整体との違い・期待できること・君津での選び方を吸収）／コースの選び方／ヘッドケア／足つぼ／通う間隔／施術のあと。
+ * 料金ガイドは /menu へ 308（data/redirects.json）
+ */
+
+const PATH = '/guide'
+const TITLE = 'もみほぐしのガイド｜MARISA 君津店'
+const DESCRIPTION =
+  'もみほぐしとは何か、コースの選び方、ヘッドケア（ドライヘッドスパ）、足つぼ、施術のあとの過ごし方、通う間隔。はじめての方が迷いやすいことを、君津市杢師のMARISA 君津店が6つのガイドにまとめました。'
 
 export const metadata: Metadata = {
-  title: 'もみほぐし・マッサージガイド｜MARISA 君津店',
-  description:
-    'もみほぐしとは何か、整体との違い、通う頻度、コースの選び方など。君津のリラクゼーションサロン MARISAがわかりやすく解説するもみほぐし・マッサージガイド。',
-  keywords: ['もみほぐし とは', 'マッサージ ガイド', '君津 もみほぐし 解説', 'リラクゼーション 知識'],
+  title: TITLE,
+  description: DESCRIPTION,
+  keywords: ['もみほぐし ガイド', 'もみほぐし とは', 'もみほぐし コース 選び方', 'ドライヘッドスパ とは', '足つぼ リフレクソロジー', 'もみほぐし 頻度'],
   openGraph: {
-    title: 'もみほぐし・マッサージガイド｜MARISA 君津店',
-    description: 'もみほぐしとは、通う頻度、コースの選び方など、初めての方に役立つ情報をまとめました。',
+    title: TITLE,
+    description: DESCRIPTION,
+    url: PATH,
+    siteName: SHOP_INFO.name,
+    images: [{ url: '/og-image.jpg', width: 1200, height: 630 }],
     locale: 'ja_JP',
     type: 'website',
   },
-  alternates: { canonical: '/guide' },
+  twitter: { card: 'summary_large_image' },
+  alternates: { canonical: PATH },
 }
 
-const guides = [
+const verifiedLabel = (() => {
+  const [y, m, d] = MENU_VERIFIED_AT.split('-').map(Number)
+  return `${y}年${m}月${d}日`
+})()
+
+const GUIDES = [
   {
-    en: 'What is Momihogushi',
-    label: 'もみほぐしとは？',
     href: '/guide/what-is-momihogushi',
-    desc: '整体・医療マッサージとの違い、もみほぐしがリラクゼーション目的に向いている理由をわかりやすく解説します。',
+    en: 'About',
+    label: 'もみほぐしとは',
+    desc: '手で全身をほぐすリラクゼーションの時間です。国家資格の施術や鍼灸との違い、受けられない場合もまとめました。',
   },
   {
-    en: 'Head Care',
-    label: 'ヘッドケアとは？',
-    href: '/guide/head-care',
-    desc: 'ドライヘッドスパとの違い、ヘッドケアで期待できることについて解説します。眼精疲労・頭の重さが気になる方に。',
-  },
-  {
-    en: 'Foot Reflexology',
-    label: '足つぼとは？',
-    href: '/guide/foot-reflexology',
-    desc: 'リフレクソロジーの概要と足つぼ施術について。足のだるさ・むくみが気になる方におすすめの情報です。',
-  },
-  {
-    en: 'Frequency Guide',
-    label: '通う頻度の目安',
-    href: '/guide/frequency',
-    desc: 'もみほぐしはどのくらいの頻度で通えばいいか？お悩み・目的別の目安を解説します。',
-  },
-  {
-    en: 'Course Selection',
-    label: 'コースの選び方',
     href: '/guide/course-selection',
-    desc: '45分・60分・90分、ヘッドセット・足つぼセット——どのコースが自分に合うか迷っている方へのガイドです。',
+    en: 'Courses',
+    label: 'コースの選び方',
+    desc: '45分から120分まで、時間・ほぐしたい部位・セットで選ぶ考え方。料金と予約の枠を表で比べられます。',
   },
   {
-    en: 'vs Seitai',
-    label: '整体との違い',
-    href: '/guide/vs-seitai',
-    desc: 'もみほぐしと整体はどう違う？どちらが自分に向いているか判断するためのポイントを解説します。',
+    href: '/guide/head-care',
+    en: 'Head Care',
+    label: 'ヘッドケア（ドライヘッドスパ）とは',
+    desc: '髪を濡らさずに、頭皮・側頭部・首の付け根を手でほぐすケア。単体のコースとヘッドセットの違いも。',
   },
   {
-    en: 'After Care',
-    label: '施術後の過ごし方',
+    href: '/guide/foot-reflexology',
+    en: 'Foot Reflexology',
+    label: '足つぼ・リフレクソロジーとは',
+    desc: '足裏からふくらはぎまでを手でほぐす時間。強さの伝え方と、単体と足つぼセットの違い。',
+  },
+  {
     href: '/guide/after-care',
-    desc: '施術後を上手に過ごすためのアフターケアガイド。水分補給・当日の注意事項などをまとめました。',
+    en: 'After Care',
+    label: '施術のあとの過ごし方',
+    desc: '水分をとってゆっくり過ごすこと、当日の入浴やお酒の考え方、翌日にだるさを感じたときのこと。',
   },
   {
-    en: 'Benefits',
-    label: '期待できること',
-    href: '/guide/benefits',
-    desc: 'もみほぐしで期待できるリラクゼーション効果について。医療的な断定なしに、正直に解説します。',
+    href: '/guide/frequency',
+    en: 'Frequency',
+    label: '通う間隔の考え方',
+    desc: '通う間隔に決まりはありません。予定とご予算に合わせた通い方と、続けて予約する方法。',
+  },
+]
+
+const faqs = [
+  {
+    q: 'はじめてです。どのガイドから読めばいいですか？',
+    a: '「もみほぐしとは」と「コースの選び方」から読むと、当日の流れとコースの違いがつかめます。予約から帰るまでの流れは「初めての方へ」のページにまとめています。',
   },
   {
-    en: 'Price Guide',
-    label: '料金ガイド',
-    href: '/guide/price-guide',
-    desc: 'もみほぐしの一般的な料金相場とMARISAの価格設定、コスパの考え方について解説します。',
+    q: 'ガイドに出ている料金は、いつの情報ですか？',
+    a: `${verifiedLabel}に、公式WEB予約とホットペッパービューティーの掲載で確かめた料金です。変わることがあるため、ご予約の画面の表示もあわせてご確認ください。`,
   },
   {
-    en: 'Kimitsu Guide',
-    label: '君津のマッサージ選び',
-    href: '/guide/kimitsu-massage-guide',
-    desc: '君津市でリラクゼーションサロンを選ぶときのポイントと、MARISAが選ばれる理由をまとめました。',
+    q: 'ガイドに無いことを聞きたいときは、どうすればいいですか？',
+    a: `「よくある質問」のページをご覧いただくか、お電話（${PHONE}）でお尋ねください。`,
   },
+]
+
+const related = [
+  { href: '/first', label: '初めての方へ', note: '予約から帰るまでの流れ' },
+  { href: '/faq', label: 'よくある質問', note: '予約・当日・お支払いなど' },
+  { href: '/menu', label: 'メニュー・料金', note: 'すべてのコースと料金' },
+  { href: '/symptom', label: '部位・場面から選ぶ', note: 'ほぐしたい部位や場面ごとのご案内' },
+  { href: '/scene', label: 'ご利用シーン', note: '仕事帰り・夜・休日など' },
+  { href: '/access', label: 'アクセス・駐車場', note: '地図と、駐車場の停め方' },
 ]
 
 export default function GuideIndexPage() {
   return (
     <>
-      {/* ===== Page Header ===== */}
+      <JsonLd data={faqSchema(faqs)} />
+
+      {/* ===== ページの見出し ===== */}
       <div className="bg-sand-100 pt-28 pb-12 lg:pt-36 lg:pb-16">
         <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <Breadcrumb items={[{ label: 'もみほぐしガイド' }]} />
+          <Breadcrumb items={[{ label: 'ガイド' }]} />
           <div className="mt-4">
-            <p className="font-en text-xs tracking-widest uppercase text-brown-400 mb-3">Guide</p>
-            <h1 className="text-3xl lg:text-4xl font-light tracking-wide text-stone-800 leading-snug">
-              もみほぐし・マッサージガイド
-            </h1>
+            <p className="font-en text-xs tracking-widest uppercase text-brown-600 mb-3">Guide</p>
+            <h1 className="text-3xl lg:text-4xl font-light tracking-wide text-stone-800 leading-snug">もみほぐしのガイド</h1>
             <p className="mt-4 text-stone-700 text-sm leading-loose max-w-2xl">
-              「もみほぐしって整体と何が違うの？」「どのコースを選べばいい？」「何回通えばいい？」——よくある疑問に答えるガイドをまとめました。初めての方もリピーターの方も、ぜひご活用ください。
+              はじめての方が迷いやすいことを、6つのガイドにまとめました。もみほぐしとは何か、コースの選び方、施術のあとの過ごし方まで、読みたいところからどうぞ。
             </p>
           </div>
         </div>
       </div>
 
-      {/* ===== Guide Cards ===== */}
+      {/* ===== ガイドの一覧 ===== */}
       <section className="py-16 lg:py-24 bg-cream-50">
         <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="Articles"
-            ja="ガイド記事一覧"
-            lead="初めての方から定期的にご利用の方まで、役立つ情報をまとめています。"
-          />
-          <div className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {guides.map((g) => (
-              <Link
-                key={g.href}
-                href={g.href}
-                className="group border border-sand-200 bg-cream-50 p-7 hover:border-brown-300 transition-colors block"
-              >
-                <p className="font-en text-[10px] tracking-widest uppercase text-brown-400 mb-2 group-hover:text-brown-500 transition-colors">
-                  {g.en}
-                </p>
-                <h2 className="text-base font-medium text-stone-800 mb-3 tracking-wide">{g.label}</h2>
-                <p className="text-sm text-stone-700 leading-loose mb-4">{g.desc}</p>
-                <span className="text-xs tracking-widest text-brown-400 border-b border-brown-300 pb-px group-hover:text-brown-500 transition-colors">
-                  詳しく読む →
-                </span>
-              </Link>
+          <SectionHeader en="Guides" ja="ガイドの一覧" lead="はじめての方は、上から順に読むと当日の流れがつかめます。" />
+          <ol className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {GUIDES.map((g, i) => (
+              <li key={g.href}>
+                <Link
+                  href={g.href}
+                  className="group flex h-full flex-col border border-sand-200 bg-cream-50 p-7 hover:border-brown-300 transition-colors"
+                >
+                  <p className="font-en text-xs tracking-widest uppercase text-brown-600 mb-2">
+                    {String(i + 1).padStart(2, '0')} · {g.en}
+                  </p>
+                  <h3 className="text-base font-medium text-stone-800 mb-3 tracking-wide group-hover:text-brown-500 transition-colors">
+                    {g.label}
+                  </h3>
+                  <p className="text-sm text-stone-700 leading-loose mb-5">{g.desc}</p>
+                  <span className="mt-auto text-xs tracking-widest text-brown-600">読む →</span>
+                </Link>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
 
-      {/* ===== Related ===== */}
-      <section className="py-12 bg-sand-100">
+      {/* ===== はじめての方へ ===== */}
+      <section className="py-16 lg:py-20 bg-sand-100">
         <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <p className="text-xs tracking-widest text-greige-400 mb-4 uppercase">Related</p>
-          <div className="flex flex-wrap gap-3 text-xs">
-            {[
-              { label: 'メニュー・料金', href: '/menu' },
-              { label: 'お悩み別ページ', href: '/symptom' },
-              { label: 'よくある質問', href: '/faq' },
-              { label: '初めての方へ', href: '/first' },
-              { label: '君津でマッサージをお探しの方', href: '/area/kimitsu' },
-            ].map((l) => (
-              <Link key={l.href} href={l.href} className="border border-sand-300 px-3 py-1.5 text-stone-700 hover:border-brown-300 hover:text-brown-500 transition-colors">{l.label}</Link>
+          <SectionHeader en="First Visit" ja="ご来店の前に" />
+          <div className="mt-8 grid sm:grid-cols-2 gap-4">
+            <Link href="/first" className="group block border border-sand-200 bg-cream-50 p-6 hover:border-brown-300 transition-colors">
+              <p className="text-sm font-medium text-stone-800 tracking-wide group-hover:text-brown-500">初めての方へ</p>
+              <p className="mt-2 text-xs text-stone-700 leading-relaxed">予約のしかたから、当日の流れ、お支払いまで。</p>
+            </Link>
+            <Link href="/faq" className="group block border border-sand-200 bg-cream-50 p-6 hover:border-brown-300 transition-colors">
+              <p className="text-sm font-medium text-stone-800 tracking-wide group-hover:text-brown-500">よくある質問</p>
+              <p className="mt-2 text-xs text-stone-700 leading-relaxed">予約・服装・駐車場など、よくいただく質問への答え。</p>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ===== このガイドについて ===== */}
+      <section className="py-16 lg:py-20 bg-cream-50">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="About This Guide" ja="このガイドについて" />
+          <div className="mt-8 space-y-4 text-sm text-stone-700 leading-loose">
+            <p>このガイドは、{SHOP_INFO.name}がまとめています。料金は、{verifiedLabel}に予約ページで確かめたものです。</p>
+            <p>もみほぐし・ヘッドケア・足つぼは、リラクゼーションの時間です。医療の代わりになるものではありません。</p>
+            <p className="border-l-2 border-brown-300 pl-4 text-stone-800">
+              痛み・しびれ・発熱など体調に不安があるときは、医療機関にご相談ください。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ===== よくある質問 ===== */}
+      <section className="py-16 lg:py-24 bg-sand-100">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="FAQ" ja="ガイドについてのよくある質問" />
+          <div className="mt-8 space-y-4">
+            {faqs.map((f) => (
+              <div key={f.q} className="border border-sand-200 bg-cream-50 p-6">
+                <h3 className="text-sm font-medium text-stone-800 mb-3 leading-snug tracking-wide">
+                  <span className="font-en text-brown-600 mr-2" aria-hidden="true">
+                    Q.
+                  </span>
+                  {f.q}
+                </h3>
+                <p className="text-sm text-stone-700 leading-loose pl-5">{f.a}</p>
+              </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ===== CTA ===== */}
-      <section className="py-20 lg:py-28 bg-brown-600 text-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8 text-center">
-          <p className="font-en text-xs tracking-widest text-sand-300 uppercase mb-4">Reservation</p>
-          <h2 className="text-2xl lg:text-3xl font-light tracking-wide mb-6">ご予約はこちらから</h2>
-          <p className="text-sm text-sand-300 leading-loose mb-10">
-            夜0時まで営業・当日予約OK。<br />
-            君津のリラクゼーションサロン MARISA。
-          </p>
-          <div className="flex flex-wrap justify-center gap-4">
-            <ReserveButton href={HPB_URL} label="ホットペッパーで予約する" variant="light" size="lg" />
-            <ReserveButton href="/menu" label="メニューを見る" variant="outline" size="lg" />
-          </div>
+      {/* ===== あわせて読みたい ===== */}
+      <section className="py-12 lg:py-16 bg-cream-50">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <h2 className="text-base font-medium tracking-wide text-stone-800 mb-5">あわせて読みたい</h2>
+          <ul className="grid sm:grid-cols-2 gap-3">
+            {related.map((l) => (
+              <li key={l.href}>
+                <Link
+                  href={l.href}
+                  className="block h-full border border-sand-300 bg-cream-50 px-4 py-3 hover:border-brown-300 transition-colors"
+                >
+                  <span className="block text-sm text-stone-800">{l.label}</span>
+                  <span className="block mt-0.5 text-xs text-stone-600">{l.note}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
+
+      <BookingPanel cta="guide-bottom" />
     </>
   )
 }

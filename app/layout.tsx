@@ -1,24 +1,20 @@
 import type { Metadata } from 'next'
-import { Noto_Sans_JP, Noto_Serif_JP, Cormorant_Garamond } from 'next/font/google'
+import { Cormorant_Garamond } from 'next/font/google'
 import './globals.css'
 import Header from '@/components/layout/Header'
 import Footer from '@/components/layout/Footer'
 import MobileReserveBar from '@/components/layout/MobileReserveBar'
-import { INSTAGRAM_URL, HPB_URL, PHONE, SHOP_INFO, SITE_URL } from '@/lib/constants'
+import JsonLd from '@/components/seo/JsonLd'
+import GoogleAnalytics from '@/components/analytics/GoogleAnalytics'
+import { SITE_URL } from '@/lib/constants'
+import { businessSchema, websiteSchema } from '@/lib/schema'
 
-const notoSans = Noto_Sans_JP({
-  subsets: ['latin'],
-  weight: ['300', '400', '500', '700'],
-  variable: '--font-noto-sans',
-  display: 'swap',
-})
+// 2026-12-16：日本語の本文は端末のフォント（iPhone・Mac はヒラギノ、Android は Noto Sans CJK、Windows はメイリオ・游ゴシック）で出す（app/globals.css の --font-sans）。
+// Noto Sans JP（Web フォント）は、日本語の文字を約 120 個のファイルに分けて配るため、4 つの太さで @font-face が 497 個（描画を止める CSS 136 KB）、
+// トップページだけでフォントのファイルを 36 本読み、そのたびに組み直していた（スマホの Lighthouse：LCP 9.3 秒。本番も 6.6 秒）。
+// Android の端末のフォントは Noto Sans JP と同じ書体の系統。戻すときは Noto_Sans_JP を読み、--font-sans の先頭に var(--font-noto-sans) を足す
 
-const notoSerif = Noto_Serif_JP({
-  subsets: ['latin'],
-  weight: ['300', '400', '500'],
-  variable: '--font-noto-serif',
-  display: 'swap',
-})
+// 2026-12-16：Noto Serif JP は読み込んでいたが、どのクラスにも使われていなかった（ダウンロードだけ増える）→ 外した
 
 const cormorant = Cormorant_Garamond({
   subsets: ['latin'],
@@ -30,111 +26,34 @@ const cormorant = Cormorant_Garamond({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: '君津のもみほぐし・マッサージ｜MARISA 君津店',
-    // 各ページの title はどれも「｜MARISA 君津店」などの店名で終わっている → ここで足すと二重になっていた（2026-12-07 に '%s｜MARISA 君津店' から変更）
+    default: '君津のもみほぐし・リラクゼーション｜MARISA 君津店｜夜0時まで営業',
+    // 各ページの title はどれも店名で終わっている → ここで足すと二重になっていた（2026-12-07 に '%s｜MARISA 君津店' から変更）
     template: '%s',
   },
   description:
-    '千葉県君津市のもみほぐし・リラクゼーションサロン「MARISA 君津店」。肩こり・腰のつらさ・眼精疲労・足のだるさに対応。夜0時まで営業・当日予約OK・無料駐車場あり。君津駅から車5分。',
-  keywords: [
-    '君津 マッサージ', '君津 もみほぐし', '君津 リラクゼーション',
-    '君津 肩こり', '君津 腰痛', '君津 足つぼ', '君津 ヘッドスパ',
-    '君津 夜遅く マッサージ', '君津 当日予約', '木更津 もみほぐし',
-  ],
+    '君津市杢師のもみほぐし・リラクゼーションサロン。10時〜0時営業（最終受付23時）・当日予約OK・無料駐車場あり。もみほぐし・ヘッドケア・足つぼ・鍼灸。君津駅から車で約5分。',
   openGraph: {
     type: 'website',
     locale: 'ja_JP',
-    siteName: 'MARISA 君津店',
-    images: [{ url: '/og-image.jpg', width: 1200, height: 630 }],
+    siteName: 'もみほぐし・MARISA 君津店',
+    images: [{ url: '/og-image.jpg', width: 1200, height: 630, alt: 'もみほぐし・MARISA 君津店' }],
   },
   twitter: { card: 'summary_large_image' },
   robots: { index: true, follow: true },
 }
 
-const websiteSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'WebSite',
-  name: 'もみほぐし・MARISA 君津店',
-  url: SITE_URL,
-  description: '千葉県君津市のもみほぐし・リラクゼーションサロン。肩こり・腰のつらさ・眼精疲労・足のだるさに対応。',
-  inLanguage: 'ja',
-  potentialAction: {
-    '@type': 'SearchAction',
-    target: { '@type': 'EntryPoint', urlTemplate: `${SITE_URL}/blog?q={search_term_string}` },
-    'query-input': 'required name=search_term_string',
-  },
-}
-
-const organizationSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'LocalBusiness',
-  '@id': `${SITE_URL}/#business`,
-  name: 'もみほぐし・MARISA 君津店',
-  alternateName: 'MARISA 君津店',
-  url: SITE_URL,
-  telephone: PHONE,
-  image: `${SITE_URL}/og-image.jpg`,
-  logo: { '@type': 'ImageObject', url: `${SITE_URL}/logo.jpg`, width: 1279, height: 1279 },
-  description:
-    '千葉県君津市のもみほぐし・リラクゼーションサロン。肩こり・腰のつらさ・眼精疲労・足のだるさ・鍼灸・美容鍼に対応。夜0時まで営業・当日予約OK・無料駐車場あり。',
-  address: {
-    '@type': 'PostalAddress',
-    streetAddress: '杢師3-20-10',
-    addressLocality: '君津市',
-    addressRegion: '千葉県',
-    postalCode: SHOP_INFO.postalCode,
-    addressCountry: 'JP',
-  },
-  geo: { '@type': 'GeoCoordinates', latitude: SHOP_INFO.lat, longitude: SHOP_INFO.lng },
-  openingHoursSpecification: [
-    {
-      '@type': 'OpeningHoursSpecification',
-      dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
-      opens: '10:00',
-      closes: '24:00',
-    },
-  ],
-  priceRange: '¥¥',
-  currenciesAccepted: 'JPY',
-  paymentAccepted: '現金',
-  areaServed: [
-    { '@type': 'City', name: '君津市' },
-    { '@type': 'City', name: '木更津市' },
-    { '@type': 'City', name: '富津市' },
-    { '@type': 'City', name: '袖ケ浦市' },
-  ],
-  hasMap: SHOP_INFO.googleMapUrl,
-  sameAs: [INSTAGRAM_URL, HPB_URL],
-  amenityFeature: [
-    { '@type': 'LocationFeatureSpecification', name: '無料駐車場', value: true },
-    { '@type': 'LocationFeatureSpecification', name: '当日予約', value: true },
-    { '@type': 'LocationFeatureSpecification', name: 'ペア利用', value: true },
-  ],
-  knowsAbout: [
-    'もみほぐし', 'リラクゼーション', '鍼灸', '美容鍼', 'ヘッドケア', '足つぼ',
-    '肩こりケア', '腰のつらさケア', '眼精疲労ケア', '足のだるさケア',
-  ],
-}
-
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="ja"
-      className={`${notoSans.variable} ${notoSerif.variable} ${cormorant.variable}`}
-    >
-      <body className="flex flex-col min-h-screen bg-cream-50 text-stone-800">
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }}
-        />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }}
-        />
+    <html lang="ja" className={cormorant.variable}>
+      {/* スマホは画面下に予約バー（高さ約 3.6rem＋端末の下の余白）が重なるので、その分だけ下を空ける */}
+      <body className="flex flex-col min-h-screen bg-cream-50 text-stone-800 pb-[calc(3.75rem+env(safe-area-inset-bottom))] lg:pb-0">
+        {/* 店（@id=/#business）とサイトの構造化データは、ここで全ページに1回だけ出す（lib/schema.ts） */}
+        <JsonLd data={[websiteSchema(), businessSchema()]} />
         <Header />
         <main className="flex-1">{children}</main>
         <Footer />
         <MobileReserveBar />
+        <GoogleAnalytics />
       </body>
     </html>
   )

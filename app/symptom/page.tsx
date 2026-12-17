@@ -3,248 +3,252 @@ import Link from 'next/link'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import SectionHeader from '@/components/ui/SectionHeader'
 import ReserveButton from '@/components/ui/ReserveButton'
-import { HPB_URL } from '@/lib/constants'
+import BookingPanel from '@/components/sections/BookingPanel'
+import { BMERIT_URL, SHOP_INFO } from '@/lib/constants'
+import { courseById, type CourseCategory } from '@/data/menu'
+
+/*
+ * 部位・場面から選ぶ（/symptom の一覧）。4つの部位と4つの場面のページへの入口。
+ * 体の不調の名前ではなく「ほぐす部位」と「その日の過ごし方」で並べる（docs/content-rules.md）。
+ * コースの名前・分数は data/menu.ts から作る
+ */
+
+const PATH = '/symptom'
+
+const body70 = courseById('body-70')
+const body100 = courseById('body-100')
+const body120 = courseById('body-120')
+
+const TITLE = '部位・場面から選ぶもみほぐし｜MARISA 君津店'
+const DESCRIPTION = `肩・首、腰・背中、目元・頭、脚・足裏の4つの部位と、全身をほぐしたい日やデスクワーク・運転・運動のあとの場面から、コースを選べます。営業${SHOP_INFO.hours}・当日予約可。`
 
 export const metadata: Metadata = {
-  title: 'お悩み別｜君津のもみほぐしサロン MARISA',
-  description:
-    '君津市のリラクゼーションサロン「MARISA」のお悩み別ページ。肩こり・首こり・腰のつらさ・眼精疲労・足のだるさ・全身疲労・睡眠のお悩みに、もみほぐしや足つぼ・ヘッドケアで対応します。',
-  keywords: ['君津 もみほぐし 肩こり', '君津 マッサージ 症状別', '君津 リラクゼーション お悩み'],
+  title: TITLE,
+  description: DESCRIPTION,
+  keywords: ['もみほぐし 部位 選び方', '肩 首 もみほぐし', '立ち仕事 足つぼ', 'パソコン作業 ヘッドケア', 'デスクワーク もみほぐし'],
   openGraph: {
-    title: 'お悩み別｜君津のもみほぐしサロン MARISA',
-    description: '君津市のリラクゼーションサロン「MARISA」のお悩み別ページ。肩こり・首こり・腰のつらさ・眼精疲労・足のだるさ・全身疲労・睡眠の質など、お悩みに合わせたケアをご提案します。',
+    siteName: SHOP_INFO.name,
+    title: TITLE,
+    description: DESCRIPTION,
+    url: PATH,
+    images: [{ url: '/og-image.jpg', width: 1200, height: 630 }],
     locale: 'ja_JP',
     type: 'website',
   },
   twitter: { card: 'summary_large_image' },
-  alternates: { canonical: '/symptom' },
+  alternates: { canonical: PATH },
 }
 
-const symptoms = [
+const facts = [`営業 ${SHOP_INFO.hours}`, '当日予約可', SHOP_INFO.parking]
+
+const PREFIX: Partial<Record<CourseCategory, string>> = {
+  body: 'もみほぐし',
+  headset: 'ヘッドセット',
+  footset: '足つぼセット',
+  head: 'ヘッドケア',
+  foot: '足つぼ',
+}
+
+/** カードに出す短いコース名（例：もみほぐし45分・もみほぐし計70分・ヘッドセット60分） */
+function shortName(id: string) {
+  const c = courseById(id)
+  const total = c.category === 'body' && c.breakdown ? '計' : ''
+  return `${PREFIX[c.category] ?? ''}${total}${c.minutes}分`
+}
+
+type Entry = { href: string; en: string; label: string; desc: string; ids: string[] }
+
+const byArea: Entry[] = [
   {
-    en: 'Stiff Shoulder',
-    label: '肩こり',
     href: '/symptom/stiff-shoulder',
-    desc: 'デスクワーク・スマホ・姿勢の癖による肩の重さや張りを、もみほぐしで整えます。首・肩・背中をバランスよくほぐし、肩まわりの緊張をやわらげます。',
-    tags: ['デスクワーク', 'スマホ首', 'PC疲れ', '肩の張り'],
+    en: 'Shoulders & Neck',
+    label: '肩・首まわり',
+    desc: '首の付け根・肩・肩甲骨のまわりを中心に。短めの時間から選べます。',
+    ids: ['body-45', 'body-70', 'headset-60'],
   },
   {
-    en: 'Neck Stiffness',
-    label: '首こり',
-    href: '/symptom/neck',
-    desc: '前傾姿勢やスマホ首による首のこわばりや張りに対応します。首と肩・後頭部のつながりを意識しながら丁寧にほぐします。',
-    tags: ['スマホ首', '首の張り', '首の動かしにくさ', 'デスクワーク'],
-  },
-  {
-    en: 'Lower Back',
-    label: '腰のつらさ',
     href: '/symptom/lower-back',
-    desc: '座り仕事・立ち仕事による腰のだるさや重さを、腰・背中・臀部をまとめてほぐすことで負担をやわらげます。',
-    tags: ['座り仕事', '立ち仕事', '腰のだるさ', '腰まわりのケア'],
+    en: 'Back & Waist',
+    label: '腰・背中まわり',
+    desc: '背中から腰、お尻の上のあたりまで。うつ伏せで、ゆっくりほぐします。',
+    ids: ['body-45', 'body-70', 'body-100'],
   },
   {
-    en: 'Eye & Head Fatigue',
-    label: '眼精疲労・頭の重さ',
     href: '/symptom/eye-fatigue',
-    desc: 'PC・スマホ・ブルーライトによる目の疲れや頭の重さを、ヘッドケアで整えます。頭皮・側頭部・眼周りをドライで施術します。',
-    tags: ['PC疲れ', '目の重さ', 'ヘッドケア', '頭の重さ'],
+    en: 'Head Care',
+    label: '目元・頭まわり',
+    desc: 'パソコンや運転で目を使った日に。髪を濡らさないドライのヘッドケアと、そのセット。',
+    ids: ['head-15', 'head-30', 'headset-60', 'headset-90'],
   },
   {
-    en: 'Leg & Foot Fatigue',
-    label: '足のだるさ・むくみ',
     href: '/symptom/leg-fatigue',
-    desc: '立ち仕事・長時間の着席による足のだるさやむくみを、足つぼとふくらはぎのケアで和らげます。リフレクソロジーの考え方を取り入れた施術です。',
-    tags: ['立ち仕事', 'むくみ', '足つぼ', 'ふくらはぎ'],
-  },
-  {
-    en: 'Full Body Fatigue',
-    label: '全身疲労',
-    href: '/symptom/fatigue',
-    desc: '仕事疲れ・慢性的なだるさ・全身の重さを、もみほぐしでリセットします。仕事帰りに通える夜0時まで営業の君津のリラクゼーションサロンです。',
-    tags: ['仕事疲れ', '全身だるさ', '仕事帰り', '全身ほぐし'],
-  },
-  {
-    en: 'Sleep & Relaxation',
-    label: '睡眠・リラックス',
-    href: '/symptom/sleep-relax',
-    desc: 'ストレスや緊張で眠れない・リラックスできないという方に、もみほぐしとヘッドケアで心身の緊張をほぐし、より良い休息をサポートします。',
-    tags: ['ストレス', '睡眠の質', 'リラックス', '気分転換'],
-  },
-  {
-    en: 'Stress & Tension',
-    label: 'ストレス・緊張',
-    href: '/symptom/stress',
-    desc: '仕事・日常のストレスで張り詰めた体と心をほぐします。筋肉の緊張をゆるめることでリラックスしやすい状態をサポートします。',
-    tags: ['ストレス', '緊張', '気分転換', 'リラックス'],
-  },
-  {
-    en: 'Desk Work Fatigue',
-    label: 'デスクワーク疲れ',
-    href: '/symptom/desk-work',
-    desc: '長時間のPC作業・事務仕事による首・肩・背中・腰・眼精疲労を全身のもみほぐしでリセットします。',
-    tags: ['PC疲れ', 'デスクワーク', '事務仕事', '全身疲れ'],
-  },
-  {
-    en: 'Headache & Heaviness',
-    label: '頭痛・頭の重さ',
-    href: '/symptom/headache',
-    desc: '首こりや眼精疲労と連動した頭の重さ・頭痛感に、ヘッドケアで対応します。頭皮・側頭部のケアで頭まわりをすっきりさせます。',
-    tags: ['頭の重さ', '頭痛感', 'ヘッドケア', 'PC疲れ'],
-  },
-  {
-    en: 'Shoulder Blade',
-    label: '肩甲骨まわりの張り',
-    href: '/symptom/shoulder-blade',
-    desc: '猫背や腕の疲れによる肩甲骨まわりの張りや背中のコリを、もみほぐしで丁寧にほぐします。',
-    tags: ['肩甲骨', '背中のコリ', '猫背', 'デスクワーク'],
-  },
-  {
-    en: 'Cold & Swelling',
-    label: '冷え・むくみ',
-    href: '/symptom/cold-body',
-    desc: '血行が滞りやすいデスクワークや立ち仕事の方の冷えやむくみに、もみほぐし・足つぼでアプローチします。',
-    tags: ['冷え', 'むくみ', '足つぼ', '血行'],
-  },
-  {
-    en: 'Sports Recovery',
-    label: 'スポーツ後の疲れ',
-    href: '/symptom/sports',
-    desc: 'スポーツやトレーニング後の筋肉の疲れ・だるさを、もみほぐしでリラクゼーションとしてケアします。',
-    tags: ['スポーツ後', '筋疲労', 'リカバリー', '運動後'],
-  },
-  {
-    en: 'Work Fatigue',
-    label: '仕事疲れ',
-    href: '/symptom/work-fatigue',
-    desc: '職業による体の疲れ（工場・デスク・販売・介護・運転）に合わせた全身もみほぐしで仕事後の体をリセット。',
-    tags: ['仕事後', '工場', 'デスクワーク', '仕事帰り'],
-  },
-  {
-    en: 'Chronic Fatigue',
-    label: '慢性疲労・体のだるさ',
-    href: '/symptom/chronic-fatigue',
-    desc: '疲れが取れない・体が常にだるい状態を、定期的なもみほぐしで体をリセットしやすい状態に整えます。',
-    tags: ['慢性疲労', '体のだるさ', '疲れが取れない', '定期ケア'],
+    en: 'Legs & Feet',
+    label: '脚・足裏',
+    desc: '立ち仕事や歩いた日に。足裏を中心にした足つぼと、もみほぐしを組み合わせた足つぼセット。',
+    ids: ['foot-30', 'foot-60', 'footset-60', 'footset-90'],
   },
 ]
 
-export default function SymptomIndexPage() {
+const byScene: Entry[] = [
+  {
+    href: '/symptom/fatigue',
+    en: 'Full Body',
+    label: '全身をほぐしたい日',
+    desc: `どこか1か所ではなく、全身をひととおり。計${body70.minutes}分・計${body100.minutes}分・${body120.minutes}分から選べます。`,
+    ids: ['body-70', 'body-100', 'body-120'],
+  },
+  {
+    href: '/symptom/desk-work',
+    en: 'After Desk Work',
+    label: 'デスクワークのあと',
+    desc: '座りっぱなしの一日のあとに。肩・首・背中から、マウスを持つ腕まで。',
+    ids: ['body-70', 'headset-60', 'headset-90'],
+  },
+  {
+    href: '/symptom/commute-fatigue',
+    en: 'After Driving',
+    label: '車の運転・通勤のあと',
+    desc: `運転が長かった日の帰りに。無料駐車場があり、最終受付は${SHOP_INFO.lastOrder}です。`,
+    ids: ['body-45', 'body-70', 'footset-90'],
+  },
+  {
+    href: '/symptom/sports',
+    en: 'After Sports',
+    label: '運動・スポーツのあと',
+    desc: '走った日、ゴルフの日、体を動かした日に。その日に使った部位を中心に。',
+    ids: ['body-70', 'body-100', 'footset-90'],
+  },
+]
+
+function EntryCards({ entries }: { entries: Entry[] }) {
+  return (
+    <ul className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-5">
+      {entries.map((e) => (
+        <li key={e.href}>
+          <Link
+            href={e.href}
+            className="group flex h-full flex-col border border-sand-200 bg-cream-50 p-7 hover:border-brown-300 transition-colors"
+          >
+            <span className="font-en text-xs tracking-widest uppercase text-brown-400 mb-2">{e.en}</span>
+            <h3 className="text-lg font-light tracking-wide text-stone-800 mb-3">{e.label}</h3>
+            <p className="text-sm text-stone-700 leading-loose">{e.desc}</p>
+            <p className="mt-4 text-xs text-stone-600 leading-relaxed">主なコース：{e.ids.map(shortName).join('・')}</p>
+            <span className="mt-auto pt-5 self-start text-xs tracking-widest text-brown-600 border-b border-brown-300 pb-px group-hover:text-brown-500 transition-colors">
+              詳しく見る →
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export default function ChooseByAreaPage() {
   return (
     <>
-      {/* ===== Page Header ===== */}
+      {/* ===== ヒーロー ===== */}
       <div className="bg-sand-100 pt-28 pb-12 lg:pt-36 lg:pb-16">
         <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <Breadcrumb items={[{ label: 'お悩み別' }]} />
-          <div className="mt-4">
-            <p className="font-en text-xs tracking-widest uppercase text-brown-400 mb-3">Symptoms</p>
-            <h1 className="text-3xl lg:text-4xl font-light tracking-wide text-stone-800">
-              お悩み別
+          <Breadcrumb items={[{ label: '部位・場面から選ぶ' }]} />
+          <div className="mt-4 max-w-3xl">
+            <p className="font-en text-xs tracking-widest uppercase text-brown-400 mb-3">{'Choose by Area & Scene'}</p>
+            <h1 className="text-3xl lg:text-4xl font-light tracking-wide text-stone-800 leading-snug">
+              ほぐしたい部位・場面から選ぶ
             </h1>
-            <p className="mt-4 text-stone-700 text-sm leading-loose max-w-2xl">
-              MARISA 君津店では、お客様のお体のお悩みに合わせてもみほぐし・ヘッドケア・足つぼのケアをご提供しています。肩こり・首こり・腰のつらさ・眼精疲労・足のだるさ・全身疲労・睡眠の質など、気になるお悩みのページをご覧ください。
+            <p className="mt-5 text-stone-700 text-sm leading-loose">
+              肩・首を中心にしたい日もあれば、全身をゆっくりほぐしたい日もあります。
+              ほぐしたい部位と、その日の過ごし方から、コースの時間と組み合わせを選んでみてください。
             </p>
+            <ul className="mt-6 flex flex-wrap gap-2" aria-label="営業のご案内">
+              {facts.map((f) => (
+                <li key={f} className="text-xs text-stone-700 border border-sand-300 bg-cream-50 px-3 py-1">
+                  {f}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
+              <ReserveButton href={BMERIT_URL} label="空き状況を見る・予約する" cta="symptom-hero" />
+              <Link
+                href="/menu"
+                className="text-sm tracking-wide text-brown-600 border-b border-brown-300 pb-px hover:text-brown-500 transition-colors"
+              >
+                メニュー・料金を見る
+              </Link>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* ===== Symptom List ===== */}
+      {/* ===== 部位から選ぶ ===== */}
       <section className="py-16 lg:py-24 bg-cream-50">
         <div className="max-w-7xl mx-auto px-5 lg:px-8">
           <SectionHeader
-            en="Symptoms"
-            ja="お悩みから探す"
-            lead="気になるお悩みをお選びください。それぞれのページで原因・MARISAのアプローチ・おすすめメニューをご確認いただけます。"
+            en="By Area"
+            ja="4つの部位から選ぶ"
+            lead="どこを中心にほぐしたいかが決まっている日は、こちらから。各ページに、コースの選び方と当日の流れをまとめています。"
           />
-          <div className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {symptoms.map((s) => (
-              <Link
-                key={s.href}
-                href={s.href}
-                className="group border border-sand-200 bg-cream-50 p-7 hover:border-brown-300 transition-colors block"
-              >
-                <p className="font-en text-xs tracking-widest uppercase text-brown-400 mb-2 group-hover:text-brown-500 transition-colors">
-                  {s.en}
-                </p>
-                <h2 className="text-base font-medium text-stone-800 mb-3 tracking-wide">{s.label}</h2>
-                <p className="text-sm text-stone-700 leading-loose mb-5">{s.desc}</p>
-                <div className="flex flex-wrap gap-1.5 mb-5">
-                  {s.tags.map((tag) => (
-                    <span key={tag} className="text-xs text-greige-400 border border-sand-200 px-2 py-0.5">
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-                <span className="text-xs tracking-widest text-brown-400 border-b border-brown-300 pb-px group-hover:text-brown-500 transition-colors">
-                  詳しく見る →
-                </span>
-              </Link>
-            ))}
-          </div>
+          <EntryCards entries={byArea} />
         </div>
       </section>
 
-      {/* ===== About MARISA ===== */}
-      <section className="py-16 bg-cream-100">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="About"
-            ja="MARISA 君津店について"
-          />
-          <div className="mt-8 space-y-5 text-sm text-stone-700 leading-loose">
-            <p>
-              MARISA 君津店は、千葉県君津市で日常的な体のケアを提供するリラクゼーションサロンです。医療行為は行いませんが、もみほぐし・ヘッドケア・足つぼを通じて、肩こり・首こり・腰のつらさ・眼精疲労・足のだるさ・全身疲労など、日常的なお体のお悩みに寄り添います。
-            </p>
-            <p>
-              「特定の病気があるわけではないが、体がずっとだるい」「仕事で体がへとへとになっている」「定期的に体をほぐしてコンディションを保ちたい」——そのような方に向けて、気軽に通えるリラクゼーションサロンとして営業しています。
-            </p>
-            <p>
-              夜0時まで営業（最終受付23:00）しており、仕事帰りや夜間のご利用も可能です。当日予約にも対応しています。君津市・木更津市・袖ケ浦市など近隣エリアからも多くのお客様にお越しいただいています。
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* ===== Menu Cross Link ===== */}
-      <section className="py-14 bg-sand-100">
+      {/* ===== 場面から選ぶ ===== */}
+      <section className="py-16 lg:py-24 bg-cream-100">
         <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <p className="text-xs tracking-widest text-greige-400 uppercase mb-6">Menus</p>
-          <p className="text-sm text-stone-700 mb-6">メニュー・料金はこちらからご確認ください。</p>
-          <div className="flex flex-wrap gap-4">
+          <SectionHeader
+            en="By Scene"
+            ja="4つの場面から選ぶ"
+            lead="その日の過ごし方から選ぶときは、こちらから。どの部位に時間をかけるかは、当日にご相談いただけます。"
+          />
+          <EntryCards entries={byScene} />
+        </div>
+      </section>
+
+      {/* ===== 迷ったとき ===== */}
+      <section className="py-16 lg:py-20 bg-sand-100">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="Not Sure?" ja={`迷ったときは、計${body70.minutes}分から`} />
+          <div className="mt-2 space-y-4 text-sm text-stone-700 leading-loose">
+            <p>
+              部位がひとつに決まらない日は、計{body70.minutes}分（{body70.breakdown}）が選びやすいコースです。
+              全身をひととおりほぐしたうえで、10分をその日いちばんほぐしたい部位に使えます。
+            </p>
+            <p>時間と組み合わせの考え方は「コースの選び方」に、すべての料金は「メニュー・料金」にまとめています。</p>
+          </div>
+          <ul className="mt-8 flex flex-wrap gap-3">
             {[
-              { label: 'もみほぐし', href: '/menu/body-care' },
-              { label: 'ヘッド・眼精疲労ケア', href: '/menu/head' },
-              { label: '足つぼ', href: '/menu/foot' },
-              { label: 'セットコース', href: '/menu/set' },
-            ].map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="border border-sand-200 bg-cream-50 py-4 px-6 text-sm text-stone-700 tracking-wide hover:border-brown-300 hover:text-brown-500 transition-colors"
-              >
-                {item.label} →
-              </Link>
+              { label: 'コースの選び方', href: '/guide/course-selection' },
+              { label: 'メニュー・料金', href: '/menu' },
+              { label: 'はじめての方へ', href: '/first' },
+            ].map((l) => (
+              <li key={l.href}>
+                <Link
+                  href={l.href}
+                  className="inline-block border border-sand-300 bg-cream-50 px-5 py-3 text-sm text-stone-700 tracking-wide hover:border-brown-300 hover:text-brown-600 transition-colors"
+                >
+                  {l.label} →
+                </Link>
+              </li>
             ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* ===== ご利用の前に ===== */}
+      <section className="py-12 bg-cream-50">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <div className="border border-sand-300 bg-cream-50 p-6">
+            <h2 className="text-sm font-medium text-stone-800 tracking-wide mb-3">ご利用の前に</h2>
+            <p className="text-sm text-stone-700 leading-loose">
+              痛み・しびれ・発熱など体調に不安があるときは、施術を控えて医療機関にご相談ください。
+            </p>
+            <p className="mt-1 text-sm text-stone-700 leading-loose">
+              妊娠中の方・おけがのある方・咳やくしゃみが続いている方は、お断りする場合があります。
+            </p>
           </div>
         </div>
       </section>
 
-      {/* ===== CTA ===== */}
-      <section className="py-20 lg:py-28 bg-brown-600 text-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8 text-center">
-          <p className="font-en text-xs tracking-widest text-sand-300 uppercase mb-4">Reservation</p>
-          <h2 className="text-2xl lg:text-3xl font-light tracking-wide mb-6">
-            ご予約はこちらから
-          </h2>
-          <p className="text-sm text-sand-300 leading-loose mb-10">
-            夜0時まで営業中・当日予約OK。<br />
-            君津でもみほぐし・リラクゼーションサロンをお探しの方は、ぜひMARISAへ。
-          </p>
-          <div className="flex flex-wrap justify-center gap-4">
-            <ReserveButton href={HPB_URL} label="ホットペッパーで予約する" variant="light" size="lg" />
-            <ReserveButton href="/menu" label="メニュー一覧へ" variant="outline" size="lg" />
-          </div>
-        </div>
-      </section>
+      <BookingPanel cta="symptom-bottom" />
     </>
   )
 }

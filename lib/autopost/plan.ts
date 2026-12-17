@@ -1,0 +1,436 @@
+/**
+ * ブログの 90 日の計画（2026-12-17〜2027-03-16）の題材 50 本。docs/seo-plan.md の「ブログの 90 日の計画」。
+ *
+ * - 自動投稿は、手の題材（TOPICS）の次に、ここの題材を上から順に使う（notBefore の日から。lib/autopost/generate.ts の pickTopic）。
+ *   その日に使える計画の題材が無い日は、これまでどおり自動の題材（Blob の blog/state/topics-auto.json）を使う
+ * - 季節の言葉（年末・正月・卒業・新生活 など）を持つ題材は、季節の確かめ（season-guard.ts）にも従う
+ * - どれも、自動の題材と同じ検査に通ることを lib/autopost/__tests__/plan.test.ts で確かめている（文章の決まり・禁止の言葉・
+ *   固定ページの検索語・題名の似かた 0.50・季節）。固定ページ（site-pages.ts）が答えている疑問は題材にしない
+ * - 題材を足す・直すときも、同じ試験に通すこと。使い終わった題材は消さない（slug が使用済みの印になる）
+ * - 固定ページの中の FAQ（/faq・/first・各ページのよくある質問）と同じ疑問も題材にしない（題名の試験では見えないので人が確かめる。
+ *   2026-12-16 に「眠ってしまっても大丈夫か」「うつ伏せが苦手」「施術後の運転」「部位の伝え方」の 4 本を、FAQ と重なるので差し替えた。
+ *   差し替えた「くすぐったいのが苦手な人」も /guide/foot-reflexology の FAQ「くすぐったがりでも、足つぼを受けられますか？」と答えが同じなので、
+ *   同じ日に「施術中に体に力が入ってしまう人」へ替えた。自動の題材のプロンプトには、ページの中の FAQ の一覧（site-pages.ts の SITE_FAQS）を渡している）
+ *
+ * 選び方の考え方（2026-12-16。過去の記事 161 本＋自動の記事 10 本を読んだ結果）：
+ *   過去の記事は「君津 マッサージ」「肩こり」「腰痛」のような、固定ページと同じ検索語・症状の名前の題名が多く、同じ題名が最大 10 本並んでいた。
+ *   計画の題材は、固定ページが答えていない「暮らしの具体的な場面」と「来店の前後の細かい疑問」に答える（1つの検索意図に1本）
+ */
+import type { Topic } from './generate'
+
+export type PlanTopic = Topic & {
+  /** この日から選ばれる（日本時間の YYYY-MM-DD） */
+  notBefore: string
+  /** 検索する人が知りたいこと（書き手のプロンプトに入る） */
+  searchIntent: string
+}
+
+export const PLAN_STARTS = '2026-12-17'
+export const PLAN_ENDS = '2027-03-16'
+
+export const PLAN_TOPICS: PlanTopic[] = [
+  // ── 12月：年末の家事・忘年会・寒さ ──
+  {
+    notBefore: '2026-12-17',
+    title: '年末の大掃除で高い所を拭いた日の、肩・腕まわりの休め方',
+    slug: 'year-end-cleaning-shoulder-arm-rest',
+    category: 'care',
+    tags: ['大掃除 肩 腕', '大掃除のあと 休め方', '高い所 掃除 肩まわり'],
+    searchIntent: '年末の大掃除で腕を上げ続けたあと、肩や腕まわりをどう休めればいいか知りたい',
+  },
+  {
+    notBefore: '2026-12-18',
+    title: 'もみほぐしの前の食事は、どのくらい前に済ませるといい？',
+    slug: 'meal-timing-before-session',
+    category: 'beginner',
+    tags: ['もみほぐし 前 食事', '施術前 食事 タイミング', '食後すぐ もみほぐし'],
+    searchIntent: 'もみほぐしを受ける前に、食事をどのくらい前に済ませておくとよいか知りたい',
+  },
+  {
+    notBefore: '2026-12-19',
+    title: '忘年会が続く時期の、自分のための休み方と予定の組み方',
+    slug: 'year-end-party-season-rest',
+    category: 'lifestyle',
+    tags: ['忘年会 続く 休み方', '年末 予定 疲れ', '忘年会シーズン 体'],
+    searchIntent: '忘年会が続く時期に、体を休める日の予定をどう組めばいいか知りたい',
+  },
+  {
+    notBefore: '2026-12-20',
+    title: '寒い朝に肩をすくめて歩いた日の、首・肩まわりのほぐし方',
+    slug: 'cold-morning-hunched-shoulders',
+    category: 'care',
+    tags: ['寒い朝 肩をすくめる', '寒さ 首 肩まわり', '冬 通勤 肩'],
+    searchIntent: '寒い日に肩をすくめて過ごしたあと、首や肩まわりをどうほぐせばいいか知りたい',
+  },
+  {
+    notBefore: '2026-12-21',
+    title: '大掃除の合間にひと息つく：年末の家事を区切る時間のつくり方',
+    slug: 'year-end-chores-break-time',
+    category: 'lifestyle',
+    tags: ['年末 家事 休憩', '大掃除 合間 ひと息', '年末 自分の時間'],
+    searchIntent: '年末の家事や大掃除が続くとき、途中で休む時間をどうつくればいいか知りたい',
+  },
+  {
+    notBefore: '2026-12-22',
+    title: '年末の買い出しで重い荷物を運んだあとの、腕と腰まわりのいたわり方',
+    slug: 'year-end-shopping-heavy-bags-care',
+    category: 'care',
+    tags: ['買い出し 重い荷物 腕', '年末 荷物 腰まわり', '荷物を運んだあと 休め方'],
+    searchIntent: '年末の買い出しで重い荷物を運んだあと、腕や腰まわりをどういたわればいいか知りたい',
+  },
+  {
+    notBefore: '2026-12-23',
+    title: 'もみほぐしの前にお風呂やシャワーを済ませておくべき？',
+    slug: 'shower-before-session',
+    category: 'beginner',
+    tags: ['もみほぐし 前 シャワー', '施術前 お風呂', '来店前 準備'],
+    searchIntent: 'もみほぐしを受ける前に、シャワーやお風呂を済ませておいたほうがいいか知りたい',
+  },
+  {
+    notBefore: '2026-12-24',
+    title: 'こたつで長く過ごした日の、背中と腰まわりのほぐし方',
+    slug: 'kotatsu-long-hours-back-care',
+    category: 'care',
+    tags: ['こたつ 長時間 背中', 'こたつ 姿勢 腰', '冬 家で過ごす 体'],
+    searchIntent: 'こたつで長く過ごしたあとの、背中や腰まわりのこわばりをどうほぐせばいいか知りたい',
+  },
+  {
+    notBefore: '2026-12-25',
+    title: '年末の仕事納めの日に、一年分の肩の力を抜く過ごし方',
+    slug: 'year-end-last-workday-unwind',
+    category: 'lifestyle',
+    tags: ['仕事納め 過ごし方', '仕事納め 自分へのご褒美', '年末 仕事終わり リラックス'],
+    searchIntent: '仕事納めの日に、一年がんばった自分をいたわる過ごし方を知りたい',
+  },
+  {
+    notBefore: '2026-12-26',
+    title: '年末年始の帰省で長く座ったあとの、腰・背中まわりの過ごし方',
+    slug: 'holiday-travel-sitting-back-care',
+    category: 'care',
+    tags: ['帰省 長時間 座る 腰', '年末年始 移動 疲れ', '帰省のあと 背中'],
+    searchIntent: '帰省の移動で長い時間座ったあと、腰や背中まわりをどう休めればいいか知りたい',
+  },
+  {
+    notBefore: '2026-12-27',
+    title: '施術中につい体に力が入ってしまう人の、力を抜いて受けるコツ',
+    slug: 'relaxing-body-during-session',
+    category: 'beginner',
+    tags: ['もみほぐし 力が入る', '施術中 力を抜く', '体に力が入る 受け方'],
+    searchIntent: 'もみほぐしの最中に体に力が入ってしまう人が、力を抜いて受けるにはどうすればよいかを知りたい',
+  },
+  {
+    notBefore: '2026-12-28',
+    title: '寒い日の外回りの仕事のあとの、肩・背中まわりの休め方',
+    slug: 'cold-day-outdoor-work-shoulders',
+    category: 'care',
+    tags: ['外回り 寒い 肩', '外の仕事 冬 背中', '寒さ 仕事 体のこわばり'],
+    searchIntent: '寒い日に外での仕事が続いたあと、肩や背中まわりをどう休めればいいか知りたい',
+  },
+  {
+    notBefore: '2026-12-29',
+    title: 'コンタクトレンズやメガネ、アクセサリーは外したほうがいい？',
+    slug: 'contacts-glasses-accessories',
+    category: 'beginner',
+    tags: ['もみほぐし コンタクト', '施術 アクセサリー 外す', 'ヘッドケア メガネ'],
+    searchIntent: 'もみほぐしやヘッドケアの前に、コンタクトレンズやメガネ、アクセサリーをどうすればいいか知りたい',
+  },
+  {
+    notBefore: '2026-12-30',
+    title: 'がんばった自分へのご褒美に、ほぐしの時間を選ぶという考え方',
+    slug: 'self-reward-relaxation-time',
+    category: 'lifestyle',
+    tags: ['自分へのご褒美 リラクゼーション', 'ご褒美 時間の使い方', 'がんばった日 ご褒美'],
+    searchIntent: 'がんばった自分へのご褒美に、リラクゼーションの時間をどう使えばいいか知りたい',
+  },
+  {
+    notBefore: '2026-12-31',
+    title: '楽器の練習が続く日の、肩・腕まわりのほぐし方',
+    slug: 'instrument-practice-shoulder-arm',
+    category: 'care',
+    tags: ['楽器 練習 肩', '楽器 腕 疲れ', '演奏 姿勢 肩まわり'],
+    searchIntent: '楽器の練習で肩や腕を使ったあと、どうほぐせばいいか知りたい',
+  },
+  // ── 1月：正月・仕事始め・受験・寒さ ──
+  {
+    notBefore: '2027-01-01',
+    title: '新年に「自分を休ませる日」を手帳に書き込む：ほぐしの時間の決め方',
+    slug: 'new-year-planner-rest-days',
+    category: 'lifestyle',
+    tags: ['手帳 予定 休む日', '新年 習慣 セルフケア', 'ほぐしの時間 予定'],
+    searchIntent: '新しい年に、自分を休ませる日をあらかじめ予定に入れる方法を知りたい',
+  },
+  {
+    notBefore: '2027-01-02',
+    title: '初詣や初売りでたくさん歩いた日の、足裏とふくらはぎの休め方',
+    slug: 'new-year-walking-feet-calves',
+    category: 'care',
+    tags: ['初詣 歩いた 足裏', '初売り 歩き疲れ', 'ふくらはぎ 休め方'],
+    searchIntent: '初詣や初売りで長く歩いた日に、足裏やふくらはぎをどう休めればいいか知りたい',
+  },
+  {
+    notBefore: '2027-01-03',
+    title: 'お正月の集まりで床に長く座ったあとの、腰と脚まわり',
+    slug: 'new-year-floor-sitting-hips',
+    category: 'care',
+    tags: ['正月 床に座る 腰', '長時間 正座 脚', '親戚の集まり 体 疲れ'],
+    searchIntent: 'お正月の集まりで床や座布団に長く座ったあと、腰や脚まわりをどう休めるか知りたい',
+  },
+  {
+    notBefore: '2027-01-04',
+    title: '年始の仕事始めの週を、無理なく過ごすための小さな準備',
+    slug: 'first-work-week-of-year-prep',
+    category: 'lifestyle',
+    tags: ['仕事始め 体 準備', '年始 仕事 疲れ', '休み明け 仕事 過ごし方'],
+    searchIntent: '長い休み明けの仕事始めの週を、体に無理なく過ごすコツを知りたい',
+  },
+  {
+    notBefore: '2027-01-06',
+    title: '施術中に寒い・暑いと感じたら、その場で伝えていい？',
+    slug: 'temperature-comfort-during-session',
+    category: 'beginner',
+    tags: ['施術中 寒い 伝える', 'もみほぐし 室温', '施術中 お願い 伝え方'],
+    searchIntent: '施術中に寒さや暑さを感じたとき、遠慮せずに伝えてよいか知りたい',
+  },
+  {
+    notBefore: '2027-01-08',
+    title: '成人式の着物で長く立った日の、足と腰まわりのいたわり方',
+    slug: 'coming-of-age-day-kimono-standing',
+    category: 'lifestyle',
+    tags: ['成人式 着物 疲れ', '着付け 長時間 立つ', '振袖 足 腰'],
+    searchIntent: '成人式の着物で長く立ったり歩いたりした日の、足や腰まわりのいたわり方を知りたい',
+  },
+  {
+    notBefore: '2027-01-10',
+    title: '寒さの厳しい時期の朝、出勤前に体をゆっくり動かす小さな習慣',
+    slug: 'cold-season-morning-routine',
+    category: 'lifestyle',
+    tags: ['寒さ 朝 習慣', '冬の朝 体を動かす', '出勤前 ストレッチ 冬'],
+    searchIntent: '寒い時期の朝に、出勤前の体をゆっくり動かす習慣を知りたい',
+  },
+  {
+    notBefore: '2027-01-12',
+    title: '受験勉強で机に向かう時間が長い日の、首・肩まわりの休め方',
+    slug: 'exam-study-neck-shoulder-rest',
+    category: 'care',
+    tags: ['受験勉強 首 肩', '勉強 長時間 姿勢', '受験生 体 休め方'],
+    searchIntent: '受験勉強で長い時間座ったあと、首や肩まわりをどう休めればいいか知りたい',
+  },
+  {
+    notBefore: '2027-01-14',
+    title: '交代勤務・夜勤明けの日に、朝からほぐしの時間をとるときの過ごし方',
+    slug: 'night-shift-morning-relax',
+    category: 'lifestyle',
+    tags: ['夜勤明け 過ごし方', '交代勤務 休み方', '夜勤明け リラクゼーション'],
+    searchIntent: '夜勤明けや交代勤務の休みの日に、朝からリラクゼーションを受けるときの過ごし方を知りたい',
+  },
+  {
+    notBefore: '2027-01-16',
+    title: '受験生の家族が、送り迎えや夜食づくりの合間に休むコツ',
+    slug: 'exam-family-support-rest',
+    category: 'lifestyle',
+    tags: ['受験生の家族 疲れ', '送り迎え 合間 休む', '受験期 親 自分の時間'],
+    searchIntent: '受験生を支える家族が、自分の体を休める時間をどうつくればいいか知りたい',
+  },
+  {
+    notBefore: '2027-01-18',
+    title: 'スマートフォンを下向きで見る時間が長い日の、首の後ろのひと休み',
+    slug: 'smartphone-looking-down-neck-rest',
+    category: 'care',
+    tags: ['スマホ 首の後ろ', '下を向く 首 疲れ', 'スマートフォン 姿勢 首まわり'],
+    searchIntent: 'スマートフォンを長く見たあとに、首の後ろまわりをどう休めればいいか知りたい',
+  },
+  {
+    notBefore: '2027-01-20',
+    title: '冬の重ね着で肩が重く感じる日の、肩まわりの過ごし方',
+    slug: 'winter-layers-shoulder-weight',
+    category: 'care',
+    tags: ['重ね着 肩 重い', '冬 厚着 肩まわり', 'コート 肩 疲れ'],
+    searchIntent: '冬に重ね着や厚手のコートで肩が重く感じる日に、肩まわりをどう休めればよいかを知りたい',
+  },
+  {
+    notBefore: '2027-01-22',
+    title: '在宅ワークの日、ダイニングの椅子で作業したあとの背中まわり',
+    slug: 'home-office-dining-chair-back',
+    category: 'care',
+    tags: ['在宅ワーク 背中', 'ダイニングチェア 作業 疲れ', 'テレワーク 背中まわり'],
+    searchIntent: '在宅ワークでダイニングの椅子に長く座ったあと、背中まわりをどう休めればいいか知りたい',
+  },
+  {
+    notBefore: '2027-01-24',
+    title: '介護で前かがみになることが多い日の、腰・背中まわりの休め方',
+    slug: 'caregiving-bending-back-rest',
+    category: 'care',
+    tags: ['介護 前かがみ 腰', '介護 疲れ 休め方', '家族の介護 自分の時間'],
+    searchIntent: '家族の介護で前かがみの姿勢が続いたあと、腰や背中まわりをどう休めればいいか知りたい',
+  },
+  {
+    notBefore: '2027-01-26',
+    title: '海や川で長く立って釣りをした日の、腰と足まわりの休め方',
+    slug: 'fishing-long-standing-back-legs',
+    category: 'care',
+    tags: ['釣り 立ちっぱなし 腰', '釣りのあと 足 疲れ', '堤防 釣り 疲れ'],
+    searchIntent: '釣りで長い時間立っていた日に、腰や足まわりをどう休めればよいかを知りたい',
+  },
+  {
+    notBefore: '2027-01-28',
+    title: '重い道具や機材を扱う仕事のあとの、腕・肩まわりの休め方',
+    slug: 'heavy-tools-work-arms-shoulders',
+    category: 'care',
+    tags: ['力仕事 腕 肩', '重い機材 仕事 疲れ', '現場仕事 体 休め方'],
+    searchIntent: '重い道具や機材を扱う仕事のあと、腕や肩まわりをどう休めればいいか知りたい',
+  },
+  {
+    notBefore: '2027-01-30',
+    title: '冬の畑仕事で中腰が続いた日の、腰と太もものいたわり方',
+    slug: 'winter-field-work-back-thighs',
+    category: 'care',
+    tags: ['畑仕事 中腰 腰', '農作業 疲れ 太もも', '冬 畑 中腰'],
+    searchIntent: '冬の畑仕事や農作業で中腰の時間が長かった日に、腰や太ももまわりをどう休めればよいかを知りたい',
+  },
+  // ── 2月：確定申告・卒業・暮らしの場面 ──
+  {
+    notBefore: '2027-02-01',
+    title: '手芸や細かい作業で前かがみが続いた日の、首・肩まわりのひと休み',
+    slug: 'handcraft-detail-work-neck-rest',
+    category: 'care',
+    tags: ['手芸 首 疲れ', '細かい作業 前かがみ', '手仕事 肩まわり 休憩'],
+    searchIntent: '手芸や細かい作業を長く続けたあと、首や肩まわりをどう休めればいいか知りたい',
+  },
+  {
+    notBefore: '2027-02-03',
+    title: '週の真ん中に、自分を休ませる夜をつくるコツ',
+    slug: 'midweek-rest-evening',
+    category: 'lifestyle',
+    tags: ['週の真ん中 休む', '平日 夜 自分の時間', '平日 リフレッシュ 習慣'],
+    searchIntent: '忙しい平日の途中に、自分を休ませる時間をどうつくればいいか知りたい',
+  },
+  {
+    notBefore: '2027-02-05',
+    title: '確定申告の書類づくりで座りっぱなしの日の、腰と背中まわり',
+    slug: 'tax-return-paperwork-back',
+    category: 'care',
+    tags: ['確定申告 座りっぱなし', '書類作業 腰 背中', '事務作業 長時間 体'],
+    searchIntent: '確定申告などの書類作業で長く座ったあと、腰や背中まわりをどう休めればいいか知りたい',
+  },
+  {
+    notBefore: '2027-02-07',
+    title: '重い通勤バッグを片側の肩にかける日の、肩まわりの張りとの付き合い方',
+    slug: 'heavy-commute-bag-one-shoulder',
+    category: 'care',
+    tags: ['重いバッグ 片側 肩', '通勤バッグ 肩 張り', 'ショルダーバッグ 肩まわり'],
+    searchIntent: '重い通勤バッグを片側の肩にかけ続けたあと、肩まわりの張りにどう向き合えばいいか知りたい',
+  },
+  {
+    notBefore: '2027-02-09',
+    title: '自転車で通勤・通学する日の、太ももとふくらはぎのいたわり方',
+    slug: 'bicycle-commute-legs-care',
+    category: 'care',
+    tags: ['自転車 通勤 太もも', '自転車 ふくらはぎ 疲れ', '自転車通学 脚'],
+    searchIntent: '自転車での通勤・通学のあと、太ももやふくらはぎをどういたわればいいか知りたい',
+  },
+  {
+    notBefore: '2027-02-11',
+    title: '料理や洗い物で立ちっぱなしの夕方の、腰と足裏の休め方',
+    slug: 'kitchen-standing-evening-rest',
+    category: 'care',
+    tags: ['料理 立ちっぱなし 腰', '洗い物 足裏 疲れ', '家事 夕方 休め方'],
+    searchIntent: '料理や洗い物で立ち続けた夕方に、腰や足裏をどう休めればいいか知りたい',
+  },
+  {
+    notBefore: '2027-02-13',
+    title: '仕事の前に受ける？あとに受ける？ほぐしの時間の入れどころ',
+    slug: 'before-or-after-work-session',
+    category: 'lifestyle',
+    tags: ['仕事の前 もみほぐし', '出勤前 リラクゼーション', '仕事の前と後 どっち'],
+    searchIntent: 'もみほぐしを受けるなら、仕事の前とあとのどちらがいいか、時間の入れ方を知りたい',
+  },
+  {
+    notBefore: '2027-02-15',
+    title: '大型犬の散歩で腕を引っぱられた日の、ほぐしの時間',
+    slug: 'large-dog-walk-arms',
+    category: 'care',
+    tags: ['犬の散歩 腕 疲れ', '大型犬 散歩 肩', 'ペットの世話 体'],
+    searchIntent: '大型犬の散歩で腕や肩を引っぱられたあと、どう休めればいいか知りたい',
+  },
+  {
+    notBefore: '2027-02-17',
+    title: 'ヒールやパンプスで長く歩いた日の、ふくらはぎと足裏',
+    slug: 'heels-walking-calves-feet',
+    category: 'care',
+    tags: ['ヒール 歩いた ふくらはぎ', 'パンプス 足裏 疲れ', 'ヒールの日 足 休め方'],
+    searchIntent: 'ヒールやパンプスで長く歩いた日に、ふくらはぎや足裏をどう休めればいいか知りたい',
+  },
+  {
+    notBefore: '2027-02-19',
+    title: '卒業式・卒園式の準備で慌ただしい家族の、自分の休み方',
+    slug: 'graduation-season-family-rest',
+    category: 'lifestyle',
+    tags: ['卒業式 準備 疲れ', '卒園式 親 忙しい', '卒業シーズン 自分の時間'],
+    searchIntent: '卒業式や卒園式の準備で忙しい時期に、親が自分を休める時間をどうつくればいいか知りたい',
+  },
+  {
+    notBefore: '2027-02-21',
+    title: '午前中にほぐしの時間をとって、午後を自由に使う休日の組み立て方',
+    slug: 'morning-session-free-afternoon',
+    category: 'lifestyle',
+    tags: ['午前中 もみほぐし 休日', '開店時間 予約 午前', '休日 午前 リラックス'],
+    searchIntent: '休日の午前中にリラクゼーションを受けて、午後の予定を組むときの考え方を知りたい',
+  },
+  {
+    notBefore: '2027-02-23',
+    title: '手のひらや指先を使う仕事のあとの、手と腕まわりのいたわり方',
+    slug: 'hand-intensive-work-hands-arms',
+    category: 'care',
+    tags: ['手を使う仕事 腕 疲れ', '指先 手のひら 疲れ', '手仕事 腕まわり'],
+    searchIntent: '手のひらや指先をよく使う仕事のあと、手や腕まわりをどういたわればいいか知りたい',
+  },
+  {
+    notBefore: '2027-02-25',
+    title: '子どもの部活の送迎や応援で一日外にいた日の過ごし方',
+    slug: 'kids-club-activity-support-day',
+    category: 'lifestyle',
+    tags: ['部活 応援 疲れ', '送迎 一日 外 体', '子どもの試合 応援 休み方'],
+    searchIntent: '子どもの部活の応援や送迎で一日外にいた日の、体の休め方を知りたい',
+  },
+  {
+    notBefore: '2027-02-27',
+    title: '雨の日の休日、家で過ごした体をほぐす小さな工夫',
+    slug: 'rainy-day-home-stiffness',
+    category: 'lifestyle',
+    tags: ['雨の日 休日 過ごし方', '家にいる日 体 こわばり', '雨の日 リラックス'],
+    searchIntent: '雨で外に出ない休日に、こわばった体をほぐす過ごし方を知りたい',
+  },
+  // ── 3月：年度末・新生活・引っ越し ──
+  {
+    notBefore: '2027-03-01',
+    title: '車の乗り降りが多い配送の仕事のあとの、腰と太ももまわり',
+    slug: 'delivery-work-in-and-out-car',
+    category: 'care',
+    tags: ['配送 仕事 腰', '車の乗り降り 疲れ', '配達 太もも 腰'],
+    searchIntent: '車の乗り降りが多い配送の仕事のあと、腰や太ももまわりをどう休めればいいか知りたい',
+  },
+  {
+    notBefore: '2027-03-03',
+    title: '新生活の準備で慌ただしい時期に、ひと息つく時間を予定に入れるコツ',
+    slug: 'new-life-prep-break-time',
+    category: 'lifestyle',
+    tags: ['新生活 準備 疲れ', '新生活 忙しい 休む', '春から新生活 自分の時間'],
+    searchIntent: '新生活の準備で忙しい時期に、休む時間をどう確保すればいいか知りたい',
+  },
+  {
+    notBefore: '2027-03-05',
+    title: '施術中にトイレに行きたくなったら？受ける前に済ませておきたいこと',
+    slug: 'restroom-before-session',
+    category: 'beginner',
+    tags: ['施術中 トイレ', 'もみほぐし 途中 トイレ', '施術前 済ませること'],
+    searchIntent: '施術中にトイレに行きたくなったときのことや、受ける前に済ませておきたいことを知りたい',
+  },
+  {
+    notBefore: '2027-03-08',
+    title: '引っ越しの荷造りで腕と腰を使ったあとの、休め方と予定の立て方',
+    slug: 'moving-packing-arms-back',
+    category: 'care',
+    tags: ['引っ越し 荷造り 疲れ', '荷物 運ぶ 腰 腕', '引っ越しのあと 体 休め方'],
+    searchIntent: '引っ越しの荷造りや荷物運びのあと、腕や腰まわりをどう休めればいいか知りたい',
+  },
+]

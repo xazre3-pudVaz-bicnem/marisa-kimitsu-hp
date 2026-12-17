@@ -1,17 +1,39 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import Image from 'next/image'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import SectionHeader from '@/components/ui/SectionHeader'
 import ReserveButton from '@/components/ui/ReserveButton'
-import { HPB_URL } from '@/lib/constants'
+import CourseCards from '@/components/sections/CourseCards'
+import BookingPanel from '@/components/sections/BookingPanel'
+import JsonLd from '@/components/seo/JsonLd'
+import { faqSchema } from '@/lib/schema'
+import { PHONE, PHONE_TEL, SHOP_INFO, SITE_NAME } from '@/lib/constants'
+import { courseById } from '@/data/menu'
+
+/*
+ * 気分を切り替えたい日に：自分のための時間のとり方（短い時間・長めの時間）、来る前と受けたあと。
+ * オーナーの指示：このページでは地名（市の名前）をタイトル・見出し・本文に書かない。
+ * 気持ちや体への働きはうたわない（解消・発散・リセット などを使わない）。住所を含む SHOP_INFO の項目は使わない
+ */
+
+const head15 = courseById('head-15')
+const b45 = courseById('body-45')
+const b100 = courseById('body-100')
+const hs90 = courseById('headset-90')
+
+const TITLE = `気分を切り替えたい日に｜${SITE_NAME}`
 
 export const metadata: Metadata = {
-  title: 'ストレス発散・気持ちの切り替えにもみほぐし｜MARISA 君津店',
-  description: '君津でストレス発散・気分リフレッシュのもみほぐしならMARISA。仕事・日常のストレスを体からほぐす。施術後のすっきり感が気持ちの切り替えに。90〜120分コース・ヘッドセットが人気。',
-  keywords: ['君津 ストレス発散 マッサージ', '君津 気持ち切り替え もみほぐし', '君津 仕事ストレス ケア', '君津 心身リフレッシュ'],
+  title: TITLE,
+  description: `仕事や家のことが続いた日に、少しだけ自分のための時間を。${head15.minutes}分のヘッドケアから、時間をかけるコースまで。営業${SHOP_INFO.hours}。来る前と、受けたあとの過ごし方もまとめました。`,
+  keywords: ['気分転換 もみほぐし', 'ヘッドケア 15分', 'もみほぐし 自分の時間', 'ドライヘッドスパ 短時間'],
   openGraph: {
-    title: 'ストレス発散・気持ちの切り替えにもみほぐし｜MARISA 君津店',
-    description: '仕事・日常のストレスを体からほぐす。施術後のすっきり感で気持ちが切り替わります。君津MARISA。',
+    title: TITLE,
+    description: '少しだけ、自分のための時間を。短い時間で受けられるコースと、来る前・受けたあとの過ごし方。',
+    url: '/scene/stress',
+    siteName: SITE_NAME,
+    images: [{ url: '/og-image.jpg', width: 1200, height: 630 }],
     locale: 'ja_JP',
     type: 'website',
   },
@@ -19,198 +41,212 @@ export const metadata: Metadata = {
   alternates: { canonical: '/scene/stress' },
 }
 
-const faqSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: [
-    {
-      '@type': 'Question',
-      name: 'ストレスケアにはどのコースが向いていますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'たっぷりリセットしたい方には90〜120分のもみほぐしがおすすめです。頭の疲れや緊張が気になる方にはヘッドセット60分もよく選ばれています。まずはご自身の体の疲れがどこに出ているかをお伝えいただければ、スタッフがコースをご提案します。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '施術後にすっきりしますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: '「施術後は気持ちも軽くなった気がする」というお声を多くいただいています。体の緊張がほぐれると呼吸が深くなりやすく、体全体がリラックスした状態になります。心と体はつながっているため、体をほぐすことで気分も変化しやすくなります。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '体が緊張しているときでも受けられますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'はい、体が緊張している状態でもご利用いただけます。むしろ、体が緊張しているときこそ、ほぐれる感覚をより実感しやすいです。施術前にお体の状態をお伝えいただければ、その部位に合わせてアプローチします。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: 'どのくらいの頻度で来ると良いですか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'ストレスを強く感じているときは週1〜2回、日常のリフレッシュとしては月2〜3回が目安です。「ストレスが溜まってきたな」と感じたタイミングで来店するパターンも多いです。当日予約も受け付けていますので、気になったときにお気軽にどうぞ。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '施術中はリラックスできますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'はい、施術中は照明を落とした静かな空間でBGMが流れる落ち着いた環境でお過ごしいただけます。何も話さなくてもOKです。施術に集中しながら、プロの手に体を委ねる時間がそれ自体のリラックスにつながります。',
-      },
-    },
-  ],
-}
+const FACTS = [`ヘッドケア ${head15.minutes}分から`, `最終受付 ${SHOP_INFO.lastOrder}`, '当日予約OK', '着替えあり']
+
+const FAQS = [
+  {
+    q: '気分を切り替えたい日は、どのコースがいいですか？',
+    a: `決まりはありません。使える時間で選んでください。短い時間なら${head15.name}（予約の枠は約${head15.slotMinutes}分）、時間をとれる日は${hs90.name}（${hs90.breakdown}）などがあります。`,
+  },
+  {
+    q: '用事の合間の、短い時間でも受けられますか？',
+    a: `${head15.name}なら、予約の枠は約${head15.slotMinutes}分です。空いている時刻は、公式WEB予約でコースを選んだあとの日時の画面で確かめられます。お電話でもお問い合わせいただけます。`,
+  },
+  {
+    q: '受けたあとは、どう過ごせばいいですか？',
+    a: 'ドリンクで、ひと息ついてからお帰りください。その日は予定を詰めこまず、ゆっくり過ごすのがおすすめです。車でお帰りのときは、少し休んでから運転してください。',
+  },
+]
+
+const RELATED = [
+  { label: 'ヘッドケア', href: '/menu/head', desc: '髪を濡らさないドライの頭のケア' },
+  { label: 'ヘッドケアのガイド', href: '/guide/head-care', desc: '受ける前に知っておきたいこと' },
+  { label: '眠る前のひとときに', href: '/scene/before-sleep', desc: '遅い時間に始められるコースの目安' },
+  { label: '休日にゆっくり', href: '/scene/holiday', desc: '長めのコースと、一日の予定の立て方' },
+  { label: '当日予約したい', href: '/scene/same-day', desc: '今日の空き状況を確かめる3つの方法' },
+  { label: '施術のあとの過ごし方', href: '/guide/after-care', desc: '入浴やお酒など、その日の過ごし方' },
+]
+
+const linkCls = 'text-brown-600 border-b border-brown-300 pb-px hover:text-brown-500'
 
 export default function SceneStressPage() {
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
-      />
+      <JsonLd data={faqSchema(FAQS)} />
 
+      {/* ===== Hero ===== */}
       <div className="bg-sand-100 pt-28 pb-12 lg:pt-36 lg:pb-16">
         <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <Breadcrumb
-            items={[
-              { label: '地域・シーン別', href: '/area/kimitsu' },
-              { label: 'ストレス発散に' },
-            ]}
-          />
-          <div className="mt-4">
-            <p className="font-en text-xs tracking-widest uppercase text-brown-400 mb-3">Stress Relief</p>
+          <Breadcrumb items={[{ label: 'ご利用シーン', href: '/scene' }, { label: '気分を切り替えたい日に' }]} />
+          <div className="mt-4 max-w-2xl">
+            <p className="font-en text-xs tracking-widest uppercase text-brown-600 mb-3">Time for Yourself</p>
             <h1 className="text-3xl lg:text-4xl font-light tracking-wide text-stone-800 leading-snug">
-              ストレスを感じたら、体からリフレッシュ
+              気分を切り替えたい日に。
+              <br />
+              自分のための時間を
             </h1>
-            <p className="mt-4 text-stone-700 text-sm leading-loose max-w-2xl">
-              仕事・人間関係・日常のさまざまなストレスで張り詰めてしまったとき、体をほぐすことが心のリフレッシュにもつながります。施術後の「すっきり感」で気持ちを切り替える——君津のMARISAで、静かな時間をお過ごしください。
+            <p className="mt-5 text-stone-700 text-sm leading-loose">
+              仕事や家のことが続いて、気持ちに余裕がない日。少しのあいだ、横になって目を閉じる時間をつくってみませんか。
+              短い時間で受けられるコースと、来る前・受けたあとの過ごし方をまとめました。
             </p>
+            <ul className="mt-5 flex flex-wrap gap-2" aria-label="お店の基本情報">
+              {FACTS.map((f) => (
+                <li key={f} className="text-xs tracking-wide text-brown-700 bg-cream-50 border border-sand-300 px-3 py-1.5">
+                  {f}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-7 flex flex-col sm:flex-row gap-3" data-cta="stress-hero">
+              <ReserveButton label="空き状況を見る・予約する" cta="stress-hero" />
+              <a
+                href={PHONE_TEL}
+                className="inline-flex items-center justify-center px-7 py-3.5 text-sm tracking-widest border border-brown-400 text-brown-600 hover:bg-cream-50 transition-colors"
+              >
+                電話する（{PHONE}）
+              </a>
+            </div>
           </div>
         </div>
       </div>
 
+      {/* ===== 短い時間でも / 時間をとれる日は ===== */}
       <section className="py-16 lg:py-24 bg-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Body & Stress" ja="ストレスと体のつながり" lead="心のつらさは体に現れやすい" />
-          <div className="mt-8 space-y-5 text-sm text-stone-700 leading-loose">
-            <p>
-              ストレスを感じると、体は無意識に緊張状態になります。肩が上がる、首が縮まる、呼吸が浅くなる——こうした体の変化は、精神的な負荷が体に現れているサインです。
-            </p>
-            <p>
-              特に肩から首にかけての緊張が続くと、頭が重く感じやすくなったり、目が疲れやすくなったりすることがあります。また、腰や背中が硬くなることで、全身に重だるさを感じやすくなります。
-            </p>
-            <p>
-              体の緊張がほぐれると、自然と呼吸が深くなりやすく、体全体がリラックスした状態になりやすいです。「施術後は気持ちも軽くなった気がする」というお声をいただくのは、体と心のつながりによるものです。
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="py-16 bg-sand-100">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Why Momihogushi" ja="もみほぐしがリフレッシュにつながる理由" lead="体からアプローチする気分転換" />
-          <div className="mt-10 grid gap-5">
-            {[
-              {
-                title: '筋肉の緊張を直接ほぐせる',
-                body: 'もみほぐしは積み重なった疲れで固まった筋肉をほぐすアプローチです。体が軽く感じやすい状態になることで、日常のストレスから離れやすくなります。',
-              },
-              {
-                title: '「何もしない時間」が手に入る',
-                body: '施術中はうつ伏せになり、プロの手に体を委ねるだけです。何も考えなくていい、判断しなくていい——この時間そのものが日常のストレスから離れる貴重なひとときになります。',
-              },
-              {
-                title: '特別な準備が不要',
-                body: '運動や趣味と違い、特別な道具・準備・技術は不要です。「気分転換に何かしたいけど何をすればいいか」という方にも、ただ来店するだけでOKのもみほぐしはハードルが低い選択肢です。',
-              },
-              {
-                title: '長期的なパフォーマンスの維持につながる',
-                body: '忙しい日々の中でも、1〜2時間を自分のために使うことが、長期的に見てパフォーマンスの維持にもつながります。頑張りすぎている自分を、定期的にいたわってあげてください。',
-              },
-            ].map((item, i) => (
-              <div key={i} className="bg-cream-50 border border-sand-200 p-6">
-                <p className="font-medium text-stone-800 mb-2 tracking-wide text-sm">{item.title}</p>
-                <p className="text-sm text-stone-700 leading-loose">{item.body}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="py-16 bg-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Recommended" ja="ストレス発散におすすめのコース" lead="たっぷりリセットしたい方に" />
-          <div className="mt-8 space-y-4">
-            <div className="bg-sand-100 border border-sand-200 p-6">
-              <p className="font-medium text-stone-800 mb-2 tracking-wide">もみほぐし 90〜120分（たっぷりリセット）</p>
-              <p className="text-sm text-stone-700 leading-loose">
-                ストレスが溜まっているときはたっぷり時間をかけてほぐすのがおすすめです。90〜120分コースで、背中・腰・肩・首・脚と全身をゆっくりほぐすことで、体の重さが取れてすっきりした感覚になりやすくなります。
-              </p>
-            </div>
-            <div className="bg-sand-100 border border-sand-200 p-6">
-              <p className="font-medium text-stone-800 mb-2 tracking-wide">ヘッドセット 60分〜</p>
-              <p className="text-sm text-stone-700 leading-loose">
-                仕事や思考で頭が疲れている方、頭の重さや緊張が気になる方に。ヘッドセットは頭・首・肩のセットコースで、頭まわりの緊張をほぐすことでリフレッシュ感が高まります。
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="py-16 bg-sand-100">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="FAQ" ja="よくある質問" />
-          <div className="mt-8 space-y-4">
-            {faqSchema.mainEntity.map((item, i) => (
-              <div key={i} className="border border-sand-200 bg-cream-50 p-6">
-                <p className="text-sm font-medium text-stone-800 mb-3 tracking-wide">
-                  <span className="font-en text-brown-400 mr-2">Q.</span>{item.name}
+        <div className="max-w-6xl mx-auto px-5 lg:px-8 grid lg:grid-cols-[1.2fr_1fr] gap-10 lg:gap-14 items-start">
+          <div>
+            <SectionHeader en="Your Time" ja="使える時間に合わせて" />
+            <div className="mt-8 space-y-4">
+              <div className="border border-sand-200 bg-cream-50 p-6">
+                <h3 className="text-base font-medium text-stone-800 mb-2 tracking-wide">短い時間でも</h3>
+                <p className="text-sm text-stone-700 leading-loose">
+                  {head15.name}は、予約の枠が約{head15.slotMinutes}分。{head15.summary}
+                  買い物や用事の合間にも、組みこみやすい長さです。
                 </p>
-                <p className="text-sm text-stone-700 leading-loose pl-5">{item.acceptedAnswer.text}</p>
+              </div>
+              <div className="border border-sand-200 bg-cream-50 p-6">
+                <h3 className="text-base font-medium text-stone-800 mb-2 tracking-wide">時間をとれる日は、長めに</h3>
+                <p className="text-sm text-stone-700 leading-loose">
+                  頭のケアまで受けるなら{hs90.name}（{hs90.breakdown}）。全身を時間をかけてほぐすなら、
+                  計{b100.minutes}分のコース（{b100.breakdown}）があります。
+                </p>
+              </div>
+              <div className="border border-sand-200 bg-cream-50 p-6">
+                <h3 className="text-base font-medium text-stone-800 mb-2 tracking-wide">施術のあいだは、そのままで</h3>
+                <p className="text-sm text-stone-700 leading-loose">
+                  話さずに過ごしても、眠ってしまってもかまいません。強さと、ほぐしてほしい部位だけ、はじめにお伝えください。
+                </p>
+              </div>
+            </div>
+          </div>
+          <figure className="lg:mt-16">
+            <div className="relative aspect-[3/2] overflow-hidden">
+              <Image
+                src="/LINE_ALBUM_もみほぐしMARISA_260615_35.jpg"
+                alt="白いリクライニングチェアとオットマンが置かれた、小さな部屋"
+                fill
+                className="object-cover"
+                sizes="(max-width: 1024px) 100vw, 40vw"
+              />
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      {/* ===== 来る前に・受けたあとに ===== */}
+      <section className="py-16 lg:py-24 bg-sand-100">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="Before & After" ja="来る前に、受けたあとに" />
+          <dl className="mt-8 divide-y divide-sand-300 border-y border-sand-300">
+            <div className="py-5 sm:grid sm:grid-cols-[8rem_1fr] sm:gap-6">
+              <dt className="text-sm font-medium text-stone-800">予約</dt>
+              <dd className="mt-1 sm:mt-0 text-sm text-stone-700 leading-relaxed">
+                思い立った日でも、空いていれば予約できます。確かめ方は
+                <Link href="/scene/same-day" className={linkCls}>
+                  「当日予約したい」のページ
+                </Link>
+                にまとめています。
+              </dd>
+            </div>
+            <div className="py-5 sm:grid sm:grid-cols-[8rem_1fr] sm:gap-6">
+              <dt className="text-sm font-medium text-stone-800">服装</dt>
+              <dd className="mt-1 sm:mt-0 text-sm text-stone-700 leading-relaxed">
+                施術用の着替えは、お店に用意しています。仕事の服のままで大丈夫です。
+              </dd>
+            </div>
+            <div className="py-5 sm:grid sm:grid-cols-[8rem_1fr] sm:gap-6">
+              <dt className="text-sm font-medium text-stone-800">はじめに</dt>
+              <dd className="mt-1 sm:mt-0 text-sm text-stone-700 leading-relaxed">
+                ほぐしてほしい部位が決まらなければ、「おまかせ」でもかまいません。
+              </dd>
+            </div>
+            <div className="py-5 sm:grid sm:grid-cols-[8rem_1fr] sm:gap-6">
+              <dt className="text-sm font-medium text-stone-800">受けたあと</dt>
+              <dd className="mt-1 sm:mt-0 text-sm text-stone-700 leading-relaxed">
+                ドリンクのサービスがあります。ひと息ついてから、お帰りください。その日の過ごし方は
+                <Link href="/guide/after-care" className={linkCls}>
+                  施術のあとの過ごし方
+                </Link>
+                にまとめています。
+              </dd>
+            </div>
+          </dl>
+          <p className="mt-8 text-sm text-stone-700 leading-relaxed border border-sand-200 bg-cream-50 p-5">
+            もみほぐしは医療ではありません。気持ちや体調のことで不安が続くときは、医療機関にご相談ください。
+          </p>
+        </div>
+      </section>
+
+      {/* ===== コース ===== */}
+      <section className="py-16 lg:py-24 bg-cream-50">
+        <div className="max-w-7xl mx-auto px-5 lg:px-8">
+          <SectionHeader
+            en="Courses"
+            ja="短い時間から、長めの時間まで"
+            lead={`${b45.name}は、首・肩・背中・腰を中心にした短めのコースです。料金は税込です。`}
+          />
+          <div className="mt-10">
+            <CourseCards ids={['head-15', 'body-45', 'headset-90']} cta="stress-courses" />
+          </div>
+        </div>
+      </section>
+
+      {/* ===== FAQ ===== */}
+      <section className="py-16 lg:py-24 bg-sand-100">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="FAQ" ja="自分の時間をとりたい日のご質問" />
+          <div className="mt-8 space-y-4">
+            {FAQS.map((f) => (
+              <div key={f.q} className="border border-sand-200 bg-cream-50 p-6">
+                <h3 className="text-sm font-medium text-stone-800 mb-3 leading-snug tracking-wide">
+                  <span className="font-en text-brown-500 mr-2" aria-hidden="true">
+                    Q.
+                  </span>
+                  {f.q}
+                </h3>
+                <p className="text-sm text-stone-700 leading-loose">{f.a}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      <section className="py-12 bg-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <p className="text-xs tracking-widest text-greige-400 mb-4 uppercase">Related</p>
-          <div className="flex flex-wrap gap-3 text-xs">
-            {[
-              { label: '君津でマッサージをお探しの方', href: '/area/kimitsu' },
-              { label: 'メニュー・料金', href: '/menu' },
-              { label: '定期メンテナンス', href: '/scene/regular' },
-              { label: 'よくある質問', href: '/faq' },
-            ].map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                className="border border-sand-300 px-3 py-1.5 text-stone-700 hover:border-brown-300 hover:text-brown-500 transition-colors"
-              >
-                {l.label}
-              </Link>
+      {/* ===== あわせて読みたい ===== */}
+      <section className="py-16 lg:py-20 bg-cream-50">
+        <div className="max-w-5xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="Related" ja="あわせて読みたい" />
+          <ul className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {RELATED.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className="group block h-full border border-sand-200 bg-cream-50 p-5 hover:border-brown-300 transition-colors">
+                  <span className="block text-sm font-medium text-stone-800 tracking-wide group-hover:text-brown-500">{l.label}</span>
+                  <span className="mt-1.5 block text-xs text-stone-600 leading-relaxed">{l.desc}</span>
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </section>
 
-      <section className="py-20 lg:py-28 bg-brown-600 text-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8 text-center">
-          <p className="font-en text-xs tracking-widest text-sand-300 uppercase mb-4">Reservation</p>
-          <h2 className="text-2xl lg:text-3xl font-light tracking-wide mb-6">ご予約はこちらから</h2>
-          <p className="text-sm text-sand-300 leading-loose mb-10">夜0時まで営業・当日予約OK・無料駐車場完備。</p>
-          <div className="flex flex-wrap justify-center gap-4">
-            <ReserveButton href={HPB_URL} label="ホットペッパーで予約する" variant="light" size="lg" />
-            <ReserveButton href="/menu" label="メニューを見る" variant="outline" size="lg" />
-          </div>
-        </div>
-      </section>
+      <BookingPanel cta="stress-bottom" />
     </>
   )
 }

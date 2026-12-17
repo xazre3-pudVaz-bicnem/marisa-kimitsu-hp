@@ -2,7 +2,9 @@
 
 千葉県君津市のもみほぐし・リラクゼーションサロン「MARISA 君津店」の公式ホームページ。
 
-- **ターゲットキーワード**: 君津 マッサージ / 君津 もみほぐし
+- **主な検索語**: 君津 もみほぐし / 君津 リラクゼーション / 君津 ドライヘッドスパ / 君津 足つぼ / 君津 鍼灸・美容鍼（ページごとの対応は docs/seo-plan.md）。
+  「マッサージ」「整体」は検索語・題名・見出し・説明文に使わない（国家資格の業務の名前・別の施術のため。違いを説明する文だけは可。docs/content-rules.md）
+- **文章の決まり**: docs/content-rules.md（法令・ガイドライン・店の事実の置き場所）。**計画と運用**: docs/seo-plan.md
 - **フレームワーク**: Next.js 16 (App Router) + TypeScript + Tailwind CSS v4
 - **ブログ**: content/blog（Git）＋ Vercel Blob（毎日の自動投稿。下の「ブログの自動投稿」）
 - **公開の URL**: https://www.momihogushi-marisa.jp（`momihogushi-marisa.jp` は www へ転送）
@@ -63,7 +65,8 @@ NEXT_PUBLIC_SITE_URL=https://www.momihogushi-marisa.jp
 | 変数名 | 必須 | 説明 |
 |--------|------|------|
 | `NEXT_PUBLIC_SITE_URL` | 推奨 | 本番ドメイン（OGP・サイトマップ等に使用）。Vercel の Production は 2026-12-07 に `https://www.momihogushi-marisa.jp` を設定済み。変えたら再デプロイ（ビルドで埋め込まれる） |
-| `NEXT_PUBLIC_GA_ID` | 任意 | Google Analytics 4 の測定ID |
+| `NEXT_PUBLIC_GA_ID` | 任意 | Google Analytics 4 の測定ID。入れるまで計測のコードは何も送らない（下の「計測」） |
+| `NEXT_PUBLIC_LINE_URL` | 任意 | 公式 LINE の友だち追加の URL。入れるまで LINE のボタンはどこにも出ない（LINE の予約は無い） |
 
 > **ローカル開発時**: `NEXT_PUBLIC_SITE_URL=http://localhost:3000` に変更するとOGPプレビューが正しく動作します。
 
@@ -88,8 +91,11 @@ NEXT_PUBLIC_SITE_URL=https://www.momihogushi-marisa.jp
   `blog/posts/<日付>/<slug>.md` に保存 → トップ・ブログ・カテゴリ・sitemap.xml を描き直す（ISR。GitHub への push も再デプロイも要らない）。
   予備の回は 15:30（`/api/cron/daily-post?slot=backup`）。その日の記事が無ければ書き、あれば本番のページに出ているかを確かめる。
 - **題材（人が足さなくても尽きない。2026-12-07 夕から）**：
-  - 手で選んだ題材（`lib/autopost/generate.ts` の `TOPICS`・32 本。この日までに全部使い切った）を先に、
-    そのあとは自動で作った題材（Blob の `blog/state/topics-auto.json`）を**古い順**に使う。
+  - 選ぶ順（2026-12-16 から）：①手で選んだ題材（`lib/autopost/generate.ts` の `TOPICS`。いまは content/blog の 4 本＝使用済み）→
+    ②**90 日の計画**（`lib/autopost/plan.ts` の `PLAN_TOPICS`・50 本。2026-12-17〜2027-03-16。`notBefore` の日から上から順に。
+    書けなかった題材は次の日に先に使う）→ ③自動で作った題材（Blob の `blog/state/topics-auto.json`）を**古い順**に。
+    どれも、転送している記事の slug（`data/redirects.json`。書いても表示されない）と、既にある記事の題名に似すぎる題材（Dice 0.50 以上）は選ばない。
+    もとの手の題材 28 本は固定ページにまとめて記事を転送した（`lib/autopost/consolidated.ts`。新しい題材との重なりの確かめにだけ使う）。
     （もとは使い切ったあと手の題材をランダムに選び直して日付を付けていた → 同じ題名の記事が最大 10 本並んだので、やめた）
   - 題材の補充：毎朝 8:10 の Cron（`/api/cron/daily-post?slot=topics`）。使っていない題材が **30 本より少なければ**、
     Claude Haiku 5.5（`claude-haiku-5-5`。2026-12-07 夜までは記事と同じ `claude-sonnet-4-6`）に候補を 16 件出させ（API は 2 回まで）、機械の検査に通ったものだけを足す。
@@ -98,10 +104,17 @@ NEXT_PUBLIC_SITE_URL=https://www.momihogushi-marisa.jp
     カテゴリがサイトのもの／禁止の言葉（「治る」「改善」「治療」「No.1」「最安」・料金・キャンペーン・日付、「人気」「増えて」などの傾向の主張）／事実に無い数字／
     factsUsed が事実（店名・地域・業種・営業時間・アクセス・当日予約OK）の id か、事実の文・手の題材からそのまま抜き出した語句／
     主キーワードがトップ・地域・症状・メニューのページの語（「君津 肩こり」など）でなく、地域・シーン・ガイドのページの語（君津以外の地域名・当日・駐車・料金・〜分・女性 など）も含まない／
-    題名がほかの題名（手の題材・自動の題材・記事・固定ページ）と似すぎない（文字の 2-gram の Dice 係数。手の題材どうしの最大が実測 0.549 → しきい値 0.50）。
-  - 固定ページの一覧 `lib/autopost/site-pages.ts`（76 ページ・各ページの metadata の title から店名を除いたもの）を候補づくりに渡し、
-    そのページが答えている疑問（ヘッドケアとは・通う頻度・駐車場・当日予約 など）は題材にさせない。**ページを足す・消す・題名を変えたら、この一覧も直す**。
+    題名がほかの題名（手の題材・計画の題材・まとめた題材・自動の題材・記事・固定ページ）と似すぎない（文字の 2-gram の Dice 係数。
+    しきい値は `lib/autopost/similarity.ts` の `DICE_THRESHOLD` = 0.50。もとは手の題材どうしの最大（実測 0.549）から計算していた値で、
+    手の題材を 4 本にしたあとも同じ値に固定した。ゆるめない）／題名・キーワード・検索意図が文章の決まり（`lib/content-guard.ts`）に合う。
+  - 固定ページの一覧 `lib/autopost/site-pages.ts`（2026-12-16 から 46 ページ・各ページの metadata の title から店名を除いたもの）を候補づくりに渡し、
+    そのページが答えている疑問（ヘッドケアとは・通う頻度・駐車場・当日予約 など）は題材にさせない。
+    同じファイルの `SITE_FAQS`（各ページの中のよくある質問・約 190 問）もプロンプトに渡す（言い換えの重なりは題名の似かたでは拾えないため）。
+    **ページを足す・消す・題名やよくある質問を変えたら、`npx tsx scripts/gen-site-pages.tsx` で作り直す**（`npm test` が固定ページ・FAQ との食い違いを止める）。
   - 足すだけで消さない。書き込みは鍵 `blog/locks/topics.json` を持っている間だけ（15 分より古い鍵は引き継ぐ。どの結果でも消す）。
+  - 計画の題材を使う日は自動の題材を使わないので、補充する題材の「記事になりそうな期間」（季節の確かめに使う）は、計画の残りを入れて数える
+    （`windowFor(未使用の数, { today, used })`。2026-12-16 レビュー：未使用 30 本なら、計画のあいだは約 77 日あとから）。
+  - 記事を書く回は、今日と前の 3 日に失敗した題材をいちばん先に試さない（`failedTopicsRecent`。書けない計画の題材を毎日試し続けないため）。
   - 季節の確かめ（2026-12-07 夜の第4回。`lib/autopost/season-guard.ts`・試験は `lib/autopost/__tests__/`）：題名と検索語から季節の語（梅雨・夏・冬・大掃除 など。春夏秋冬雪桜の一字は熟語の中なら数えない）を読み、
     ①選ぶとき：季節が合わない題材はその日は選ばない（使わないことにも失敗にもしない。季節の 14 日前から選べ、古い順の位置はそのまま。実行の記録に `seasonDeferred` と先頭 5 件の題名）／
     ②補充の数え：使っていない題材は「今日選べるもの」だけ数える／③題材のプロンプト：季節の一文を入れ、全部の季節を並べた例は消した／
@@ -115,7 +128,9 @@ NEXT_PUBLIC_SITE_URL=https://www.momihogushi-marisa.jp
     4回目（2026-12-07 夜・Haiku 5.5 の1回目）は 16 件すべてが検査を通ったが、/first・/faq・/guide/after-care の中の質問
     （服装・持ち物、施術中の会話、眠ってしまっても大丈夫か、施術後の入浴・過ごし方）と同じ疑問の 5 件と、季節が合わない 2 件（梅雨・夏。古い順では 1 月に使う）を外した。
     ページの中の FAQ は題名の検査では見えないので、**補充のあとは足された題名を人が読む**のがよい。
-- **公開の決まり（下書きは置かない。2026-12-07 夕から）**：検査（API の応答が途中で切れていない・本文 1,000 文字以上）に通った記事はそのまま公開。
+- **公開の決まり（下書きは置かない。2026-12-07 夕から。依頼者の指示「下書きせずにそのまま反映させて」）**：検査（API の応答が途中で切れていない・本文 1,000 文字以上・
+  2026-12-16 から**公開前の検査** `articleProblems`：文章の決まり（「マッサージ」・症状の名前・効果の言葉など）／料金表に無い金額／店と違う営業時間・電話番号／
+  外のサイトや無いページへのリンク）に通った記事はそのまま公開。公開前の検査に落ちたら、同じモデルに**1回だけ直させ**、直しても落ちれば公開しない。
   通らなかった記事は公開も下書きもせず、同じ回の中で別の題材を試す（**最大 3 本**。次の題材は「経過＋1.3×いちばん長かった試み＋60 秒」が
   持ち時間 600 秒に収まるときだけ）。失敗した原稿と理由は実行の記録にだけ残る。その日に失敗した題材は、予備の回でも選ばない。
 - **中身**：もとの GitHub Actions（`scripts/generate-daily-post.ts`）と同じプロンプト・記事の形（モデルは下の「モデルと費用」）。
@@ -150,7 +165,9 @@ NEXT_PUBLIC_SITE_URL=https://www.momihogushi-marisa.jp
   題材の補充だけ止めるなら `?slot=topics` の行だけ消す（題材が尽きた日は、記事の回がその場で補充する）。
 - **必要な環境変数（Vercel の Production）**：`ANTHROPIC_API_KEY`（チームの共有の環境変数）・`CRON_SECRET`・`BLOB_READ_WRITE_TOKEN`（ストアをつなぐと入る）・
   `NEXT_PUBLIC_SITE_URL`（公開の確認に使う本番のドメイン）。
-- **Blob の記事を Git に移すとき**：中身をそのまま `content/blog/<日付>-<slug>.md` に置けばよい（同じ slug は content/blog が優先されるので二重にならない）。
+- **Blob の記事を Git に移すとき・公開した記事を直すとき**：中身をそのまま `content/blog/<日付>-<slug>.md` に置けばよい（同じ slug は content/blog が優先されるので
+  二重にならない。2026-12-16 に Blob の 3 本をこの方法で直した）。記事をやめるときは、`data/redirects.json` で近い固定ページへ恒久の転送（308。301 と同じ扱い）にする
+  （転送元の記事は一覧・サイトマップに出ない。`lib/blog.ts`）。文章の決まりに合わない Blob の記事は、一覧・関連記事に出さない（`failsContentGuard`）。
 - 旧ワークフロー `.github/workflows/daily-blog.yml` は定時の実行（schedule）を外した。手で動かすときは入力の `legacy` に `yes`
   （Vercel Cron を止めたときだけ。Blob の記事と自動の題材が見えないので、同じ日に2本になりうる・毎回その場で題材を作る）。
 
@@ -221,10 +238,10 @@ public/
 | `_3.jpg` | 施術ベッド（温かみ） | トップ、サロン |
 | `_4.jpg` | 店内装飾・ニッチ | トップ、サロン |
 | `_5.jpg` | 全身もみほぐし | スタッフ、全身疲労 |
-| `_6.jpg` | 背中のマッサージ | もみほぐし、セット |
+| `_6.jpg` | 背中のもみほぐし | もみほぐし、セット |
 | `_7.jpg` | 肩のクローズアップ | 肩こり、首こり |
 | `_8.jpg` | 首・肩のクローズアップ | 肩こり |
-| `_9.jpg` | 上背部マッサージ | 肩こり |
+| `_9.jpg` | 背中の上のほうのもみほぐし | 肩・首まわり |
 | `_10.jpg` | 肩の施術 | 肩こり |
 | `_11.jpg` | 体重を使った深圧 | スタッフ、初めての方 |
 | `_12.jpg` | 深圧（別角度） | 腰痛 |
@@ -248,60 +265,73 @@ public/
 1. 新しい写真を `public/` フォルダに保存
 2. 命名ルール: `LINE_ALBUM_もみほぐしMARISA_260615_38.jpg`（連番で追加）
 3. 該当ページの `.tsx` ファイルを開き、`src` の値を新しいファイル名に変更
-4. `alt` テキストも内容に合わせて更新（例: `"君津 もみほぐし marisa 施術風景"`）
+4. `alt` テキストも内容に合わせて更新（写っているものを書く。例: `"スタッフが、うつ伏せのお客様の肩まわりをほぐしているようす"`）
 5. `npm run dev` で表示を確認してから commit・push
 
-### alt テキストの書き方ルール
+### alt テキストの書き方ルール（2026-12-16 に変更）
 
-- 地域キーワード + サービス名 + 内容を自然に組み合わせる
-- 例: `"君津 もみほぐし marisa 肩こり 施術"` `"君津 マッサージ 店内"` `"君津 ヘッドケア 眼精疲労"`
-- キーワードの詰め込みは禁止（3〜4語が上限）
-
----
-
-## ページ構成
-
-| ページ | URL | ターゲットキーワード |
-|--------|-----|------------------|
-| トップ | `/` | 君津 マッサージ / 君津 もみほぐし |
-| 初めての方へ | `/first` | 君津 マッサージ 初めて |
-| メニュー・料金 | `/menu` | 君津 マッサージ 料金 |
-| もみほぐし | `/menu/body-care` | 君津 もみほぐし |
-| ヘッドケア | `/menu/head` | 君津 ヘッドスパ / 眼精疲労 |
-| 足つぼ | `/menu/foot` | 君津 足つぼ |
-| セットコース | `/menu/set` | 君津 マッサージ セット |
-| 症状別（肩こり） | `/symptom/stiff-shoulder` | 君津 肩こり マッサージ |
-| 症状別（首こり） | `/symptom/neck` | 君津 首こり |
-| 症状別（腰） | `/symptom/lower-back` | 君津 腰痛 マッサージ |
-| 症状別（眼精疲労） | `/symptom/eye-fatigue` | 君津 眼精疲労 |
-| 症状別（足） | `/symptom/leg-fatigue` | 君津 足つぼ / むくみ |
-| 症状別（全身疲労） | `/symptom/fatigue` | 君津 疲労回復 マッサージ |
-| 症状別（睡眠） | `/symptom/sleep-relax` | 君津 リラクゼーション |
-| こだわり | `/concept` | — |
-| スタッフ | `/staff` | — |
-| 店内・設備 | `/salon` | — |
-| アクセス | `/access` | 君津 マッサージ アクセス |
-| よくある質問 | `/faq` | — |
-| ブログ一覧 | `/blog` | — |
-| ブログ詳細 | `/blog/[slug]` | 記事のキーワード |
-| お知らせ | `/news` → `/blog` へ 308 | — |
-| ご予約 | `/reservation` | — |
+- 写っているものを、目の見えない人にも分かる文で書く（「誰が・どこを・どうしている」「何がある部屋か」）
+- 地域名・キーワードを並べない。「マッサージ」・症状の名前（肩こり・眼精疲労 など）は使わない（docs/content-rules.md）
+- 例: `"白い平屋の外観と、道路沿いの看板"` `"カーテンで仕切られた、白い施術ベッドが並ぶ店内"`
 
 ---
 
-## TODO（公開前に確認・設定が必要な項目）
+## ページ構成（2026-12-16 から 48 ページ＋ブログ）
 
-- [ ] `lib/constants.ts` の `PHONE` を実際の電話番号に更新
-- [ ] `lib/constants.ts` の `SHOP_INFO.postalCode` を正確な郵便番号に更新
-- [ ] `SHOP_INFO.googleMapEmbedUrl` を正確なGoogle Maps埋め込みURLに更新
-- [ ] `public/og-image.jpg` (1200×630) を作成・配置
-- [ ] `public/logo.png` を作成・配置
-- [ ] スタッフ情報をHPBから確認し、`app/staff/page.tsx` のスタッフ名・経歴を更新
-- [ ] Google Analytics 4 の測定IDを取得し `.env.local` に設定
-- [ ] ホットペッパービューティーの最新メニュー・料金を確認し各ページを更新
-- [ ] Vercelに環境変数を設定してデプロイ
-- [ ] Google Search Console に登録・サイトマップを送信
-- [ ] Google ビジネスプロフィールの「ウェブサイト」URLを公式HPに変更
+一覧と主に受け持つ検索語は docs/seo-plan.md の 4 章「ページと検索の言葉の対応表」（主な検索語＝各ページの `metadata.keywords` の1つ目。ページの間で重ねない）。サイトマップの元は `data/site-routes.ts`（`npm test` が実際のページと照らす）。
+
+| まとまり | URL |
+|---|---|
+| トップ・予約 | `/` ・ `/reservation` ・ `/first` ・ `/access` ・ `/faq` |
+| メニュー | `/menu` ・ `/menu/body-care` ・ `/menu/head` ・ `/menu/foot` ・ `/menu/set` ・ `/menu/acupuncture` ・ `/menu/beauty-acupuncture` |
+| 部位・場面 | `/symptom` と 8 ページ（stiff-shoulder・lower-back・eye-fatigue・leg-fatigue・fatigue・desk-work・commute-fatigue・sports） |
+| ご利用シーン | `/scene` と 11 ページ（after-work・night・same-day・parking・pair・men・ladies・holiday・before-sleep・stress・seniors） |
+| 近隣エリア | `/area` ・ `/area/kisarazu` ・ `/area/futtsu` ・ `/area/sodegaura`（店はこの地域に無いことをはっきり書く。遠い地域のページは作らない） |
+| ガイド | `/guide` と 6 ページ（what-is-momihogushi・course-selection・head-care・foot-reflexology・frequency・after-care） |
+| お店 | `/concept` ・ `/staff` ・ `/salon` ・ `/privacy`（noindex） |
+| ブログ | `/blog` ・ `/blog/[slug]` ・ `/blog/category/[category]` |
+
+消したページ（2026-12-16。中身の薄い地域のページ・同じ疑問のページ・症状の名前のページ・重なる記事）は、どれも近いページへ恒久の転送（308。301 と同じ扱い）
+（`data/redirects.json`・195 件。`next.config.ts` が読む。`/news` は `/blog` へ 308）。
+
+---
+
+## サイトの守り（2026-12-16 から）
+
+| 守るもの | しくみ | 動かし方 |
+|---|---|---|
+| 料金・営業時間（表示の文も）・定休日・駐車場・電話・住所・スタッフと経験年数・資格（AI が勝手に変えない） | 置き場所（`lib/constants.ts`・`data/menu.ts`・`data/staff.ts`）と控え（`data/facts-lock.ts`）を比べる。**`npm run build` の最初に走り、違えばビルドが止まる** | `npm run check:facts` |
+| 文章の決まり・料金表に無い金額・店と違う営業時間 | `lib/content-guard.ts` をページ・部品・データ・ブログの全部にかける。自動投稿の記事にも公開前にかける（保存する形＝題名・説明・タグ・本文で。URL・電話番号も見る） | `npm run check:content`（`--warn` で注意も） |
+| 鍼灸・美容鍼の予約の窓口（ホットペッパーに出さない） | `lib/booking-routes.ts` の `ACUPUNCTURE_PATHS` で、スマホ下のバー・ヘッダーのメニュー・フッターのホットペッパーを外す | 画面で確かめる |
+| ページ・リンク・転送・サイトマップ・題材の一覧の食い違い | `lib/__tests__/site.test.ts` | `npm test` |
+| 自動投稿（題材の選び方・公開前の検査・90 日の計画・季節） | `lib/autopost/__tests__/` | `npm test` |
+
+変更を本番に出す前に `npm test`・`npm run check:content`・`npm run build` を通す。
+
+---
+
+## 計測（GA4）
+
+- Vercel の環境変数 `NEXT_PUBLIC_GA_ID` に測定 ID を入れて再デプロイすると動く（入れるまでは何も読み込まない・送らない）。
+- 送るイベント（`lib/analytics.ts`・`instrumentation-client.ts`）：`booking_click`（`channel`＝official（公式WEB予約）／hotpepper、`hpb_page`）、
+  `phone_click`・`map_click`・`social_click`・`line_click`。どれも `placement`（ページのどこ。`data-cta`）・`course_id`（`data-course`）・`page_path` つき。
+- GA4 の管理画面で `booking_click` と `phone_click` を**キーイベント**にする。予約の**完了**は外の予約システムの中で起きるので、サイトでは測れない
+  （押した数＝予約の数ではない。完了の数は公式WEB予約・ホットペッパービューティーの管理画面で見る）。
+- メニューのページの閲覧・予約のページ（`/reservation`）に着いた数は、GA4 の標準の page_view で見られる。
+- 氏名・電話番号・体の悩みなどの個人の情報は送らない（送るのはボタンの種類と場所だけ）。
+
+---
+
+## TODO（2026-12-16 時点）
+
+- [x] 電話番号・郵便番号（299-1163）・営業時間・駐車場・料金を公式WEB予約とホットペッパービューティーで確かめて反映（控えは `data/facts-lock.ts`）
+- [x] OGP 画像（`public/og-image.jpg`・1200×630）
+- [x] スタッフ（`data/staff.ts`。ホットペッパービューティーの掲載どおり）
+- [ ] Google Analytics 4 の測定 ID を Vercel に入れ、`booking_click`・`phone_click` をキーイベントにする（上の「計測」）
+- [ ] Google Search Console にサイトマップを送り、転送（308）したページの扱いと、/menu・/scene・/area の登録を確かめる
+- [ ] Google ビジネスプロフィール・ホットペッパービューティーの「ウェブサイト」に公式サイトの URL を入れる（いまはホットペッパーから公式サイトへのリンクが無い）
+- [ ] オーナーに確かめること（docs/content-rules.md の 6 章）
+- [ ] 使っていない画像の整理（`public/0V2A1767_02.JPG`・`public/0V2A1787_0.JPG`・`public/logo (2).jpg`・スクリーンショットの PNG など。使っていないことを確かめてから）
 
 ---
 
@@ -310,9 +340,10 @@ public/
 - **フレームワーク**: Next.js 16 (App Router)
 - **言語**: TypeScript
 - **スタイル**: Tailwind CSS v4（CSS-first configuration）
-- **アニメーション**: Framer Motion（必要に応じて）
-- **フォント**: Noto Sans JP / Noto Serif JP / Cormorant Garamond（next/font/google）
+- **アニメーション**: CSS のトランジションだけ（framer-motion は 2026-12-16 に依存から外した）
+- **フォント**: 日本語は端末のフォント（iPhone・Mac はヒラギノ、Android は Noto Sans CJK、Windows はメイリオ）。英字の見出しは Cormorant Garamond（next/font/google）。
+  2026-12-16 に Noto Sans JP（Web フォント）をやめた：スマホの表示が LCP 6〜9 秒かかっていたため（理由と戻し方は `app/layout.tsx`）
 - **ブログ**: Markdown（content/blog）＋ Vercel Blob（Vercel Cron の自動投稿）
-- **SEO**: next/metadata, JSON-LD（LocalBusiness, FAQPage, BreadcrumbList, BlogPosting）
+- **SEO**: next/metadata, JSON-LD（HealthAndBeautyBusiness を layout で1回・WebSite・FAQPage・BreadcrumbList・Service・BlogPosting。`lib/schema.ts`）
 - **デプロイ**: Vercel
 - **バージョン管理**: GitHub

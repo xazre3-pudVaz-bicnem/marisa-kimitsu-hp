@@ -1,538 +1,552 @@
 ﻿import type { Metadata } from 'next'
+import type { ReactNode } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import SectionHeader from '@/components/ui/SectionHeader'
 import ReserveButton from '@/components/ui/ReserveButton'
-import { HPB_URL, BMERIT_URL } from '@/lib/constants'
+import CourseCards from '@/components/sections/CourseCards'
+import BookingPanel from '@/components/sections/BookingPanel'
+import JsonLd from '@/components/seo/JsonLd'
+import { BMERIT_URL, PHONE, PHONE_TEL, SHOP_INFO } from '@/lib/constants'
+import { coursesBy, yen, NOMINATION_FEE, MENU_VERIFIED_AT, type Course } from '@/data/menu'
+import { serviceSchema, faqSchema } from '@/lib/schema'
+
+/*
+ * セットコース（ヘッドセット・足つぼセット）。くらべる表・料金・内訳・予約の枠はすべて data/menu.ts から作る（直書きしない）。
+ * 単体の合計とくらべた「お得」などの書き方はしない（料金と内訳だけ）
+ */
+
+const PATH = '/menu/set'
+const headsets = coursesBy('headset')
+const footsets = coursesBy('footset')
+const setCourses = [...headsets, ...footsets]
+
+/** 同じ時間のヘッドセットと足つぼセットを1行に並べる */
+const minutesList = [...new Set(setCourses.map((c) => c.minutes))].sort((a, b) => a - b)
+const ROWS = minutesList.map((m) => ({
+  minutes: m,
+  head: headsets.find((c) => c.minutes === m),
+  foot: footsets.find((c) => c.minutes === m),
+}))
+const timesLabel = `${minutesList.join('・')}分`
+const shortest = minutesList[0]
+const second = minutesList[1] ?? minutesList[0]
+
+const priceRange = (list: Course[]) => ({
+  min: Math.min(...list.map((c) => c.price)),
+  max: Math.max(...list.map((c) => c.price)),
+})
+const hs = priceRange(headsets)
+const fs = priceRange(footsets)
+const slotMin = Math.min(...setCourses.map((c) => c.slotMinutes))
+const slotMax = Math.max(...setCourses.map((c) => c.slotMinutes))
+
+/** 内訳（例：「もみほぐし45分＋ヘッドケア15分」）から、ある項目の分数を読む */
+const partMinutes = (c: Course, label: string) => Number(c.breakdown?.match(new RegExp(`${label}[^＋+\\d]*(\\d+)分`))?.[1] ?? 0)
+const headPart = partMinutes(headsets[0], 'ヘッドケア')
+const footPart = partMinutes(footsets[0], '足つぼ')
+// ヘッドケア・足つぼの時間が、どのコースでも同じか（同じときだけ「どのコースも同じ」と書く）
+const partsFixed =
+  headPart > 0 &&
+  footPart > 0 &&
+  headsets.every((c) => partMinutes(c, 'ヘッドケア') === headPart) &&
+  footsets.every((c) => partMinutes(c, '足つぼ') === footPart)
+const headPartLabel = partsFixed ? `ヘッドケア${headPart}分` : 'ヘッドケア'
+const footPartLabel = partsFixed ? `足つぼ${footPart}分` : '足つぼ'
+
+/** オーナーの指定の「おすすめ」（data/menu.ts の badge） */
+const recommended = setCourses.find((c) => c.badge === 'おすすめ')
+
+const verifiedLabel = (() => {
+  const [y, m, d] = MENU_VERIFIED_AT.split('-').map(Number)
+  return `${y}年${m}月${d}日`
+})()
+
+const slotOf = (r: (typeof ROWS)[number]) => {
+  const slots = [r.head, r.foot].filter((c): c is Course => Boolean(c)).map((c) => c.slotMinutes)
+  const lo = Math.min(...slots)
+  const hi = Math.max(...slots)
+  return lo === hi ? `約${lo}分` : `約${lo}〜${hi}分`
+}
+
+const description = `もみほぐし＋ヘッドケアの「ヘッドセット」${yen(hs.min)}〜と、もみほぐし＋足つぼの「足つぼセット」${yen(fs.min)}〜。${timesLabel}の内訳と料金を表でくらべられます。最終受付${SHOP_INFO.lastOrder}・当日予約可・無料駐車場。`
 
 export const metadata: Metadata = {
-  title: '君津のセットコース（ヘッドセット・足つぼセット）｜MARISA 君津店',
-  description:
-    '千葉県君津市のリラクゼーションサロン「MARISA」のセットコース。もみほぐし+ヘッドのヘッドセット（60分¥5,400〜）、もみほぐし+足つぼの足つぼセット（60分¥5,500〜）をご用意。当日予約OK。',
-  keywords: ['君津 セットコース', '君津 ヘッドセット', '君津 足つぼセット', '君津 マッサージ セット', '君津 全身ケア セット'],
+  title: 'セットコース（ヘッドセット・足つぼセット）の料金｜MARISA 君津店',
+  description,
+  keywords: ['君津 もみほぐし セット', 'ヘッドセット', '足つぼセット', 'もみほぐし ドライヘッドスパ セット', 'もみほぐし 足つぼ セット', '君津 もみほぐし 90分'],
   openGraph: {
-    title: '君津のセットコース（ヘッドセット・足つぼセット）｜MARISA 君津店',
-    description: '千葉県君津市「MARISA」のセットコース。もみほぐし＋ヘッドケア・足つぼを組み合わせたセット。60分¥5,400〜。当日予約OK。',
+    siteName: SHOP_INFO.name,
+    title: 'セットコース（ヘッドセット・足つぼセット）の料金｜MARISA 君津店',
+    description,
+    url: PATH,
+    images: [{ url: '/og-image.jpg', width: 1200, height: 630 }],
     locale: 'ja_JP',
     type: 'website',
   },
-  alternates: { canonical: '/menu/set' },
+  twitter: { card: 'summary_large_image' },
+  alternates: { canonical: PATH },
 }
 
-const faqSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: [
-    {
-      '@type': 'Question',
-      name: 'ヘッドセットと足つぼセットはどちらが人気ですか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'どちらも人気ですが、デスクワーク・PC・スマホ疲れの方にはヘッドセット、立ち仕事・足のむくみ・冷えが気になる方には足つぼセットが選ばれることが多いです。「どちらか迷っている」という場合はカウンセリングでご相談ください。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: 'セットコースの時間はどちらを選べばいいですか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: '初めてセットコースを受けられる方には60分コースをおすすめしています。全身と頭（または足）をバランスよく体験できます。「じっくりほぐしたい」「特に疲れが溜まっている」という方には90分・120分コースをご検討ください。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '60分のヘッドセットの内訳は何分ずつですか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'ヘッドセット60分はもみほぐし45分＋ヘッドケア15分の構成です。90分はもみほぐし75分＋ヘッドケア15分、120分はもみほぐし105分＋ヘッドケア15分となります。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '単体で予約するよりセットの方がお得ですか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'はい、セットコースはもみほぐしとヘッドケア（または足つぼ）を組み合わせた価格設定になっており、複数の悩みをまとめてケアできるコストパフォーマンスの高いコースです。複数のお悩みをお持ちの方には特におすすめしています。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: 'セットコースも当日予約できますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'はい、セットコースも当日予約に対応しています。WEB予約（ホットペッパービューティー）からお選びください。満席の場合はご希望に添えないこともございますので、事前のご予約をおすすめしています。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '3種類以上のメニューを組み合わせることはできますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: '現在のセットコースはもみほぐし＋ヘッドケア、もみほぐし＋足つぼの2種類のセット構成になっています。3種類以上のご希望がある場合はカウンセリング時にご相談ください。',
-      },
-    },
-  ],
+const linkClass = 'text-brown-600 border-b border-brown-300 pb-px hover:text-brown-500'
+
+const SETS = [
+  {
+    en: 'Head Set',
+    name: 'ヘッドセット',
+    parts: `もみほぐし＋ヘッドケア（ドライヘッドスパ）${partsFixed ? `${headPart}分` : ''}`,
+    desc: 'もみほぐしに加えて、仰向けで頭皮・側頭部・首の付け根を手でほぐします。髪は濡らしません。',
+    link: { label: 'ヘッドケア（ドライヘッドスパ）のページ', href: '/menu/head' },
+  },
+  {
+    en: 'Foot Set',
+    name: '足つぼセット',
+    parts: `もみほぐし＋${footPartLabel}`,
+    desc: 'もみほぐしに加えて、足裏を中心に手でほぐします。足つぼの強さは、その場で調整します。',
+    link: { label: '足つぼ・リフレクソロジーのページ', href: '/menu/foot' },
+  },
+]
+
+const CHOOSE = [
+  {
+    title: 'ヘッドセットが合う日',
+    desc: '肩・首まわりから頭まで、まとめてほぐしたい日。デスクワークのあとに。髪を濡らさないので、仕事帰りにも。',
+  },
+  {
+    title: '足つぼセットが合う日',
+    desc: '立ち仕事のあとや、よく歩いた日。全身と足裏を、まとめてほぐしたい日に。',
+  },
+]
+
+/** 時間ごとの目安（data/menu.ts のひとことの説明に合わせる。無い時間は出さない） */
+const TIME_USE: Record<number, string> = {
+  60: 'もみほぐしは短め。ヘッドセットは肩・首・背中、足つぼセットは上半身が中心です。',
+  90: '全身のもみほぐしに、ヘッドケアか足つぼを組み合わせます。',
+  120: '全身を時間をかけてほぐします。休日にゆっくり過ごしたい日に。',
 }
 
-const headSets = [
+const STEPS = [
+  { title: '受付', desc: 'ご予約のお名前をお伝えください。駐車場は無料です（店舗前・店舗裏）。' },
+  { title: 'お着替え', desc: '着替えはお店にご用意しています。' },
+  { title: 'ご希望の確認', desc: '強さの好みと、もみほぐしで長めにほぐしてほしい部位をうかがいます。' },
+  { title: 'もみほぐし', desc: 'ベッドの上で、姿勢を変えながらほぐします。強さは途中でも変えられます。' },
   {
-    name: 'ヘッドセット 60分',
-    detail: 'もみほぐし45分＋ヘッドケア15分',
-    price: '¥5,400',
-    desc: 'もみほぐし＋ヘッドケアを組み合わせた定番セット。首・肩のコリと頭の重さ・眼精疲労をまとめてケアします。仕事帰りに気軽に受けられる時間設定で、初めての方にも人気のコースです。',
-    badge: 'おすすめ',
+    title: 'ヘッドケア・足つぼ',
+    desc: 'ヘッドセットは、仰向けで頭皮・側頭部・首の付け根を。足つぼセットは、足裏を中心にほぐします。',
   },
-  {
-    name: 'ヘッドセット 90分',
-    detail: 'もみほぐし75分＋ヘッドケア15分',
-    price: '¥6,700',
-    desc: 'もみほぐしとヘッドケアにじっくり時間をかけたコース。全身と頭を余裕をもってケアしたい方に。週末のリフレッシュや疲れが特に溜まっているときにおすすめです。',
-    badge: '',
-  },
-  {
-    name: 'ヘッドセット 120分',
-    detail: 'もみほぐし105分＋ヘッドケア15分',
-    price: '¥8,700',
-    desc: 'もみほぐし＋ヘッドケアを最大限に堪能できるプレミアムコース。全身をじっくりほぐしながら頭・眼周りも丁寧にケア。特別な日の自分へのご褒美に。',
-    badge: '',
-  },
+  { title: 'お会計', desc: `お着替えのあと、お会計です。${SHOP_INFO.payment.join('・')}が使えます。` },
 ]
 
-const footSets = [
+const NOTES: { term: string; desc: ReactNode }[] = [
   {
-    name: '足つぼセット 60分',
-    detail: 'もみほぐし30分＋足つぼ30分',
-    price: '¥5,500',
-    desc: 'もみほぐし＋足つぼをゆったりペースで体験できるコース。上半身のコリと足のだるさ・むくみをまとめてケアします。立ち仕事の方・夕方に足がパンパンになる方に特に人気です。',
-    badge: 'おすすめ',
+    term: '強さの調整',
+    desc: 'はじめにご希望をうかがいます。施術の途中でも「もう少し強く」「弱めに」と、遠慮なくお声がけください。',
   },
   {
-    name: '足つぼセット 90分',
-    detail: 'もみほぐし60分＋足つぼ30分',
-    price: '¥6,900',
-    desc: '全身のもみほぐしに足つぼを加えた満足度の高いセット。上半身・下半身を一度にたっぷりケアしたい方に。「久しぶりにしっかりほぐしたい」という方にもぴったりです。',
-    badge: '',
+    term: '指名料',
+    desc: (
+      <>
+        スタッフを指名する場合は、指名料{yen(NOMINATION_FEE)}がかかります。
+        <Link href="/staff" className={`ml-1 ${linkClass}`}>
+          スタッフ紹介
+        </Link>
+      </>
+    ),
   },
   {
-    name: '足つぼセット 120分',
-    detail: 'もみほぐし90分＋足つぼ30分',
-    price: '¥8,900',
-    desc: '最大時間のもみほぐし＋足つぼセット。全身をじっくりほぐしながら足裏の反射区も丁寧にケア。特別なリラクゼーション体験をご希望の方に最適です。',
-    badge: '',
+    term: 'ペアでのご予約',
+    desc: (
+      <>
+        ベッドは{SHOP_INFO.beds}台です。お二人以上で同じ時間に受けたいときは、あらかじめお電話（
+        <a href={PHONE_TEL} className={linkClass}>
+          {PHONE}
+        </a>
+        ）でご確認ください。
+      </>
+    ),
   },
+  { term: '受けられない場合', desc: '妊娠中の方・おけがのある方・咳やくしゃみが続いている方は、お断りする場合があります。' },
+  { term: '体調について', desc: '痛み・しびれ・発熱など体調に不安があるときは、施術を控えて医療機関にご相談ください。' },
+  { term: 'ご予約の枠', desc: `ご予約の枠（約${slotMin}〜${slotMax}分）には、お着替えとご相談の時間が含まれます。` },
 ]
 
-const headSetTargets = [
-  { label: 'PC・スマホを長時間使っていて首・肩・頭がつらい方' },
-  { label: '眼精疲労と肩こりが同時に気になる方' },
-  { label: '頭の重さ・ぼーっとする感じが取れない方' },
-  { label: '首から頭にかけて全体的にほぐしたい方' },
-  { label: 'デスクワークの疲れをまとめてリセットしたい方' },
-  { label: '体と頭のリフレッシュを一度に済ませたい方' },
-]
-
-const footSetTargets = [
-  { label: '立ち仕事で足も腰もつらい方' },
-  { label: '夕方になると足のむくみが気になる方' },
-  { label: '全身と足の疲れを一度にほぐしたい方' },
-  { label: '冷え性で足先が冷たい方' },
-  { label: '上半身と下半身の疲れを同時にケアしたい方' },
-  { label: '体全体の巡りを整えたい方' },
-]
-
-const steps = [
-  {
-    step: '01',
-    title: 'ご予約',
-    desc: 'WEB予約（ホットペッパービューティー）から希望のセットコースをお選びください。',
-  },
-  {
-    step: '02',
-    title: 'ご来店・受付',
-    desc: 'スタッフがお迎えします。施術着へのお着替えをご案内します。駐車場は無料でご利用いただけます。',
-  },
-  {
-    step: '03',
-    title: 'カウンセリング',
-    desc: '体の状態・気になる部位・圧の強さのご希望をお聞きします。セットの時間配分についてのご要望もお気軽にお知らせください。',
-  },
-  {
-    step: '04',
-    title: 'もみほぐし',
-    desc: 'まず全身のもみほぐしを行います。首・肩・背中・腰・脚など全身の筋肉をほぐします。体が温まったまま次の施術へ移ります。',
-  },
-  {
-    step: '05',
-    title: 'ヘッドケア or 足つぼ',
-    desc: 'もみほぐしに続いて、ヘッドケアまたは足つぼを行います。体がほぐれた状態で施術を受けることで、より深いリラクゼーション効果を感じていただけます。',
-  },
-  {
-    step: '06',
-    title: 'お会計・次回のご案内',
-    desc: '施術後はゆっくりとお休みいただき、次回のご予約のご案内も承ります。',
-  },
-]
-
+// このページだけの質問（FAQPage は、ページに見えている質問と同じ文だけ）
 const faqs = [
   {
-    q: 'ヘッドセットと足つぼセットはどちらが人気ですか？',
-    a: 'どちらも多くのお客様にご利用いただいています。デスクワーク・PC・スマホ疲れの方にはヘッドセットが、立ち仕事・足のむくみ・冷えが気になる方には足つぼセットが選ばれることが多いです。「どちらか迷っている」という場合はカウンセリングでその日の体の状態に合わせてご提案します。',
+    q: 'ヘッドセットと足つぼセットは、どうちがいますか？',
+    a: `もみほぐしに組み合わせるメニューがちがいます。ヘッドセットは${headPartLabel}、足つぼセットは${footPartLabel}です。どちらも${timesLabel}から選べます。`,
   },
   {
-    q: 'セットコースの時間はどちらを選べばいいですか？',
-    a: '初めてセットコースを受けられる方には60分コースをおすすめしています。もみほぐしとヘッドケア（または足つぼ）をバランスよく体験できる時間です。「じっくりほぐしたい」「疲れが特に溜まっている」という方には90分コースを、「最高のリラクゼーションを体験したい」という方には120分コースをおすすめしています。',
+    q: `${shortest}分のセットでも、全身をほぐしてもらえますか？`,
+    a: `${shortest}分のセットは、もみほぐしの時間が短めです。ヘッドセットは肩・首・背中、足つぼセットは上半身が中心です。全身もほぐしたい日は、${second}分以上のセットが合っています。`,
   },
   {
-    q: '60分のヘッドセットの内訳は何分ずつですか？',
-    a: 'ヘッドセット60分はもみほぐし45分＋ヘッドケア15分の構成です。90分はもみほぐし75分＋ヘッドケア15分、120分はもみほぐし105分＋ヘッドケア15分となります。足つぼセット60分はもみほぐし30分＋足つぼ30分、90分はもみほぐし60分＋足つぼ30分、120分はもみほぐし90分＋足つぼ30分です。',
+    q: 'ご予約の枠は、どのくらい見ておけばいいですか？',
+    a: `${ROWS.map((r) => `${r.minutes}分のセットは${slotOf(r)}`).join('、')}が目安です。お着替えとご相談の時間を含みます。`,
   },
   {
-    q: '単体で予約するよりセットの方がお得ですか？',
-    a: 'はい、セットコースはもみほぐしとヘッドケア（または足つぼ）を組み合わせた価格設定になっており、複数の悩みをまとめてケアできるコストパフォーマンスの高いコースです。「肩こりも眼精疲労も気になる」「腰のつらさも足のだるさも両方ある」という方は、ぜひセットコースをご検討ください。',
-  },
-  {
-    q: 'セットコースも当日予約できますか？',
-    a: 'はい、セットコースも当日予約に対応しています。WEB予約（ホットペッパービューティー）からお選びください。満席の場合はご希望に添えないこともございますので、週末や夜の時間帯は事前のご予約をおすすめしています。',
-  },
-  {
-    q: '3種類以上のメニューを組み合わせることはできますか？',
-    a: '現在のセットコースはもみほぐし＋ヘッドケア、もみほぐし＋足つぼの2種類のセット構成になっています。3種類以上のご希望がある場合はカウンセリング時にご相談ください。お体の状態やご希望の時間に合わせてご提案します。',
+    q: 'セットのもみほぐしで、長めにほぐす部位を選べますか？',
+    a: 'はい。はじめのご希望の確認のときに、長めにほぐしてほしい部位をお伝えください。コースの時間の中で配分します。',
   },
 ]
+
+const RELATED = [
+  {
+    title: '単体のメニュー',
+    links: [
+      { label: 'もみほぐし（ボディケア）', href: '/menu/body-care' },
+      { label: 'ヘッドケア（ドライヘッドスパ）', href: '/menu/head' },
+      { label: '足つぼ・リフレクソロジー', href: '/menu/foot' },
+      { label: 'メニュー・料金の一覧', href: '/menu' },
+    ],
+  },
+  {
+    title: 'ガイド',
+    links: [
+      { label: 'コースの選び方', href: '/guide/course-selection' },
+      { label: 'ドライヘッドスパ（ヘッドケア）とは', href: '/guide/head-care' },
+      { label: '足つぼ・リフレクソロジーとは', href: '/guide/foot-reflexology' },
+      { label: '初めての方へ', href: '/first' },
+    ],
+  },
+  {
+    title: '部位・場面から選ぶ',
+    links: [
+      { label: 'デスクワークのあと', href: '/symptom/desk-work' },
+      { label: '脚・足裏', href: '/symptom/leg-fatigue' },
+      { label: '全身をほぐしたい日', href: '/symptom/fatigue' },
+      { label: '休日にゆっくり', href: '/scene/holiday' },
+    ],
+  },
+]
+
+/** くらべる表の1つのます（料金・内訳・予約の枠） */
+function SetCell({ c }: { c?: Course }) {
+  if (!c) return <span className="text-stone-600">―</span>
+  return (
+    <>
+      <span className="block font-en text-lg text-brown-600">{yen(c.price)}</span>
+      <span className="block mt-1 text-xs text-stone-700 leading-relaxed">{c.breakdown}</span>
+      <span className="block mt-1 text-xs text-stone-600">予約の枠 約{c.slotMinutes}分</span>
+    </>
+  )
+}
 
 export default function SetPage() {
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+      <JsonLd
+        data={[
+          serviceSchema({
+            name: 'セットコース（ヘッドセット・足つぼセット）',
+            path: PATH,
+            description: `もみほぐしに、ヘッドケア（ドライヘッドスパ）または足つぼを組み合わせるセットコース。${timesLabel}。`,
+            courses: setCourses,
+            serviceType: 'もみほぐしのセットコース',
+          }),
+          faqSchema(faqs),
+        ]}
       />
 
-      {/* ===== Page Header ===== */}
-      <div className="bg-sand-100 pt-28 pb-12 lg:pt-36 lg:pb-16">
+      {/* ===== Hero ===== */}
+      <div className="bg-sand-100 pt-28 pb-12 lg:pt-36 lg:pb-16" data-cta="set-hero">
         <div className="max-w-7xl mx-auto px-5 lg:px-8">
           <Breadcrumb items={[{ label: 'メニュー・料金', href: '/menu' }, { label: 'セットコース' }]} />
-          <div className="mt-4">
-            <p className="font-en text-xs tracking-widest uppercase text-brown-400 mb-3">Set Courses</p>
-            <h1 className="text-3xl lg:text-4xl font-light tracking-wide text-stone-800">
-              セットコース
+          <div className="mt-4 max-w-2xl">
+            <p className="font-en text-xs tracking-widest uppercase text-brown-600 mb-3">Set Courses</p>
+            <h1 className="text-3xl lg:text-4xl font-light tracking-wide text-stone-800 leading-snug">
+              セットコース（ヘッドセット・足つぼセット）
             </h1>
-            <p className="mt-4 text-stone-700 text-sm leading-loose max-w-2xl">
-              もみほぐしにヘッドケアまたは足つぼを組み合わせたセットコース。複数の悩みを一度の来店でまとめてケアしたい方に。ヘッドセット（60分¥5,400〜）はPC・スマホ疲れの方に、足つぼセット（60分¥5,500〜）は立ち仕事・むくみが気になる方に人気です。当日予約OK・夜0時まで営業・無料駐車場完備。
+            <p className="mt-5 text-stone-700 text-sm leading-loose">
+              もみほぐしに、頭のケア（ドライヘッドスパ）か足つぼを組み合わせるコースです。
+              どちらも{timesLabel}から選べます。
+              ひとつのご予約で、続けて受けていただけます。
             </p>
+            <dl className="mt-5 space-y-1 text-sm text-stone-800">
+              <div className="flex flex-wrap items-baseline gap-x-3">
+                <dt>ヘッドセット</dt>
+                <dd>
+                  <span className="font-en text-xl text-brown-600">{yen(hs.min)}</span>〜
+                  <span className="font-en text-xl text-brown-600">{yen(hs.max)}</span>
+                </dd>
+              </div>
+              <div className="flex flex-wrap items-baseline gap-x-3">
+                <dt>足つぼセット</dt>
+                <dd>
+                  <span className="font-en text-xl text-brown-600">{yen(fs.min)}</span>〜
+                  <span className="font-en text-xl text-brown-600">{yen(fs.max)}</span>
+                </dd>
+              </div>
+            </dl>
+            <p className="mt-2 text-xs text-stone-600 leading-relaxed">
+              料金は税込。営業 {SHOP_INFO.hours}。当日のご予約も受け付けています。{SHOP_INFO.parking}。
+            </p>
+            <div className="mt-6 flex flex-col sm:flex-row sm:items-center gap-4">
+              <ReserveButton href={BMERIT_URL} label="空き状況を見る・予約する" cta="set-hero" />
+              <a href={PHONE_TEL} className={`self-start sm:self-auto text-sm ${linkClass}`}>
+                電話する（{PHONE}）
+              </a>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* ===== Introduction ===== */}
-      <section className="py-16 lg:py-20 bg-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="About"
-            ja="セットコースとは"
-          />
-          <div className="mt-8 space-y-5 text-sm text-stone-700 leading-loose">
-            <p>
-              忙しい毎日の中で「来れるときにしっかりケアしておきたい」という方のために、MARISAではもみほぐしと他の施術を組み合わせたセットコースをご用意しています。
-            </p>
-            <p>
-              セットコースの最大のメリットは、複数の悩みを一度の施術でまとめてケアできることです。「肩こりがひどいけど、目の疲れもかなりつらい」「腰のだるさもあるし、夕方になると足もパンパンになる」といった複合的なお悩みをお持ちの方に、特におすすめしています。
-            </p>
-            <p>
-              また、単体で2種類の施術を別々に受けるよりも、連続して受けることで体が温まったまま次の施術に移れるため、筋肉がほぐれやすく、より深いリラクゼーション効果を感じていただけます。施術の流れも自然でスムーズなため、お客様からも「セットで受けたら全然違った」というお声を多くいただいています。
-            </p>
-            <p>
-              2つのセットコースをご用意しています。もみほぐし＋ヘッドケアの「ヘッドセット」と、もみほぐし＋足つぼの「足つぼセット」。どちらも60分・90分・120分の3つの時間からお選びいただけます。
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* ===== Photo Strip ===== */}
-      <section className="bg-stone-900 py-1">
-        <div className="grid grid-cols-2 gap-0.5">
-          <div className="relative aspect-[4/3] overflow-hidden">
+      {/* ===== Photos ===== */}
+      <div className="bg-stone-900">
+        <div className="max-w-7xl mx-auto grid grid-cols-2 gap-0.5">
+          <div className="relative aspect-[4/3] lg:aspect-[16/9] overflow-hidden">
             <Image
               src="/LINE_ALBUM_もみほぐしMARISA_260615_6.jpg"
-              alt="君津 もみほぐし marisa 背中の施術"
+              alt="うつぶせのお客様の腰まわりを、スタッフが両手でほぐしている様子"
               fill
-              className="object-cover object-top"
+              className="object-cover"
+              sizes="(max-width: 1280px) 50vw, 640px"
             />
           </div>
-          <div className="relative aspect-[4/3] overflow-hidden">
+          <div className="relative aspect-[4/3] lg:aspect-[16/9] overflow-hidden">
             <Image
-              src="/LINE_ALBUM_もみほぐしMARISA_260615_25.jpg"
-              alt="君津 ヘッドケア marisa 頭部ケア施術"
+              src="/LINE_ALBUM_もみほぐしMARISA_260615_26.jpg"
+              alt="仰向けのお客様の首の付け根から肩にかけて、タオルの上から手を当てている様子"
               fill
-              className="object-cover object-top"
+              className="object-cover object-[center_35%]"
+              sizes="(max-width: 1280px) 50vw, 640px"
             />
           </div>
         </div>
-      </section>
+      </div>
 
-      {/* ===== Head Set ===== */}
-      <section className="py-16 lg:py-24 bg-cream-100">
-        <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <div className="mb-10">
-            <p className="font-en text-xs tracking-widest uppercase text-brown-400 mb-2">Head Set</p>
-            <h2 className="text-2xl font-light text-stone-800 tracking-wide mb-4">ヘッドセット</h2>
-            <p className="text-sm text-stone-700 leading-loose max-w-2xl mb-4">
-              もみほぐし＋ヘッドケアの組み合わせ。首・肩のコリと頭の重さ・眼精疲労をまとめてケアします。PC・スマホ疲れ・デスクワークの方に特におすすめです。もみほぐしで首・肩・背中をほぐした後、ヘッドケアで頭皮・側頭部・眼周りにアプローチすることで、体と頭を同時にリフレッシュできます。
+      {/* ===== About ===== */}
+      <section className="py-16 lg:py-24 bg-cream-50">
+        <div className="max-w-4xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="About" ja="2つのセットの中身" />
+          <div className="mt-8 max-w-3xl space-y-4 text-sm text-stone-700 leading-loose">
+            <p>セットコースは、もみほぐしと、もうひとつのメニューを続けて受けるコースです。</p>
+            <p>
+              MARISA 君津店には、ヘッドセットと足つぼセットがあります。どちらも{timesLabel}から選べます。
             </p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-w-2xl mb-6">
-              {headSetTargets.map((t) => (
-                <div key={t.label} className="flex items-start gap-2 bg-cream-50 border border-sand-200 p-3">
-                  <span className="w-1.5 h-1.5 rounded-full bg-brown-400 mt-1.5 shrink-0" />
-                  <p className="text-xs text-stone-700 leading-snug">{t.label}</p>
-                </div>
-              ))}
-            </div>
+            {partsFixed && (
+              <p>
+                コースが長くなると、もみほぐしの時間が長くなります。ヘッドケア（{headPart}分）・足つぼ（{footPart}
+                分）の時間は、どのコースも同じです。
+              </p>
+            )}
+            <p>着替えはお店にご用意しています。</p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {headSets.map((course) => (
-              <div key={course.name} className="bg-cream-50 border border-sand-200 p-7 relative">
-                {course.badge && (
-                  <span className="absolute top-4 right-4 text-[10px] tracking-widest bg-brown-400 text-cream-50 px-2.5 py-1">
-                    {course.badge}
-                  </span>
-                )}
-                <p className="text-[10px] tracking-widest text-greige-400 mb-1">{course.detail}</p>
-                <h3 className="text-base font-medium text-stone-800 mb-1 tracking-wide">{course.name}</h3>
-                <p className="font-en text-2xl text-brown-400 mb-4 font-light">{course.price}</p>
-                <p className="text-sm text-stone-700 leading-loose mb-6">{course.desc}</p>
-                <ReserveButton href={BMERIT_URL} label="このコースで予約" size="sm" variant="outline" />
+          <div className="mt-10 grid md:grid-cols-2 gap-5">
+            {SETS.map((s) => (
+              <div key={s.name} className="border border-sand-200 bg-cream-100 p-6 lg:p-7">
+                <p className="font-en text-xs tracking-widest uppercase text-brown-600 mb-2">{s.en}</p>
+                <h3 className="text-lg font-light tracking-wide text-stone-800">{s.name}</h3>
+                <p className="mt-1 text-xs text-stone-600">{s.parts}</p>
+                <p className="mt-4 text-sm text-stone-700 leading-relaxed">{s.desc}</p>
+                <p className="mt-4 text-sm">
+                  <Link href={s.link.href} className={linkClass}>
+                    {s.link.label}
+                  </Link>
+                </p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ===== Foot Set ===== */}
-      <section className="py-16 lg:py-24 bg-cream-50">
-        <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <div className="mb-10">
-            <p className="font-en text-xs tracking-widest uppercase text-brown-400 mb-2">Foot Set</p>
-            <h2 className="text-2xl font-light text-stone-800 tracking-wide mb-4">足つぼセット</h2>
-            <p className="text-sm text-stone-700 leading-loose max-w-2xl mb-4">
-              もみほぐし＋足つぼの組み合わせ。立ち仕事の疲れ・足のだるさ・むくみ・冷えが気になる方にじっくりアプローチします。もみほぐしで全身の筋肉をほぐした後、足つぼで足裏の反射区を刺激することで、全身の血行とリンパの流れをまとめて整えます。「上半身も下半身も両方ケアしたい」という方に特に好評です。
-            </p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-w-2xl mb-6">
-              {footSetTargets.map((t) => (
-                <div key={t.label} className="flex items-start gap-2 bg-cream-50 border border-sand-200 p-3">
-                  <span className="w-1.5 h-1.5 rounded-full bg-brown-400 mt-1.5 shrink-0" />
-                  <p className="text-xs text-stone-700 leading-snug">{t.label}</p>
-                </div>
-              ))}
-            </div>
+      {/* ===== 内訳・料金をくらべる＋コース ===== */}
+      <section className="py-16 lg:py-24 bg-sand-100" id="courses">
+        <div className="max-w-6xl mx-auto px-5 lg:px-8">
+          <SectionHeader
+            en="Compare"
+            ja="内訳と料金をくらべる"
+            lead="同じ時間のヘッドセットと足つぼセットを、横に並べました。料金はすべて税込です。"
+          />
+          <div className="mt-10 max-w-4xl overflow-x-auto">
+            <table className="w-full text-sm bg-cream-50 border border-sand-200">
+              <caption className="sr-only">ヘッドセットと足つぼセットの内訳・料金・予約の枠（税込）</caption>
+              <thead>
+                <tr className="border-b border-sand-200 bg-cream-100">
+                  <th scope="col" className="py-3 px-3 lg:px-5 text-left text-xs font-medium tracking-widest text-stone-600 w-16">
+                    時間
+                  </th>
+                  <th scope="col" className="py-3 px-3 lg:px-5 text-left font-medium text-stone-800">
+                    ヘッドセット
+                    <span className="block text-xs font-normal text-stone-600">もみほぐし＋ヘッドケア</span>
+                  </th>
+                  <th scope="col" className="py-3 px-3 lg:px-5 text-left font-medium text-stone-800">
+                    足つぼセット
+                    <span className="block text-xs font-normal text-stone-600">もみほぐし＋足つぼ</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {ROWS.map((r) => (
+                  <tr key={r.minutes} className="border-b border-sand-200 align-top">
+                    <th scope="row" className="py-4 px-3 lg:px-5 text-left font-medium text-stone-800 whitespace-nowrap">
+                      {r.minutes}分
+                    </th>
+                    <td className="py-4 px-3 lg:px-5">
+                      <SetCell c={r.head} />
+                    </td>
+                    <td className="py-4 px-3 lg:px-5">
+                      <SetCell c={r.foot} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {footSets.map((course) => (
-              <div key={course.name} className="bg-cream-50 border border-sand-200 p-7 relative">
-                {course.badge && (
-                  <span className="absolute top-4 right-4 text-[10px] tracking-widest bg-brown-400 text-cream-50 px-2.5 py-1">
-                    {course.badge}
-                  </span>
-                )}
-                <p className="text-[10px] tracking-widest text-greige-400 mb-1">{course.detail}</p>
-                <h3 className="text-base font-medium text-stone-800 mb-1 tracking-wide">{course.name}</h3>
-                <p className="font-en text-2xl text-brown-400 mb-4 font-light">{course.price}</p>
-                <p className="text-sm text-stone-700 leading-loose mb-6">{course.desc}</p>
-                <ReserveButton href={BMERIT_URL} label="このコースで予約" size="sm" variant="outline" />
-              </div>
-            ))}
+          <p className="mt-3 text-xs text-stone-600 leading-relaxed">
+            予約の枠は、お着替えとご相談の時間を含む目安です。料金は{verifiedLabel}に、公式WEB予約とホットペッパービューティーの掲載で確かめたものです。
+          </p>
+
+          <h3 className="mt-14 text-base font-medium text-stone-800 tracking-wide">ヘッドセット（もみほぐし＋ヘッドケア）</h3>
+          <div className="mt-4">
+            <CourseCards ids={headsets.map((c) => c.id)} cta="set-headset-courses" columns={3} showDetailLink={false} />
           </div>
-          <p className="mt-6 text-xs text-greige-400">
-            ※ 表示価格は税込みです。
+          <h3 className="mt-12 text-base font-medium text-stone-800 tracking-wide">足つぼセット（もみほぐし＋足つぼ）</h3>
+          <div className="mt-4">
+            <CourseCards ids={footsets.map((c) => c.id)} cta="set-footset-courses" columns={3} showDetailLink={false} />
+          </div>
+          <p className="mt-6 text-xs text-stone-600 leading-relaxed">
+            スタッフを指名する場合は、指名料{yen(NOMINATION_FEE)}がかかります。
           </p>
         </div>
       </section>
 
-      {/* ===== Course Time Guide ===== */}
+      {/* ===== どちらを選ぶか ===== */}
+      <section className="py-16 lg:py-24 bg-cream-50">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="How to Choose" ja="どちらのセットにするか" lead="ほぐしたい所と、使える時間で選んでください。" />
+          <div className="mt-8 grid sm:grid-cols-2 gap-4">
+            {CHOOSE.map((c) => (
+              <div key={c.title} className="border border-sand-200 bg-cream-100 p-5">
+                <h3 className="text-sm font-medium text-stone-800 tracking-wide mb-2">{c.title}</h3>
+                <p className="text-sm text-stone-700 leading-relaxed">{c.desc}</p>
+              </div>
+            ))}
+          </div>
+          <table className="mt-8 w-full text-sm border-t border-sand-200">
+            <caption className="sr-only">セットコースの時間の目安</caption>
+            <tbody>
+              {ROWS.filter((r) => TIME_USE[r.minutes]).map((r) => (
+                <tr key={r.minutes} className="border-b border-sand-200">
+                  <th scope="row" className="py-4 pr-4 text-left align-top font-medium text-stone-800 whitespace-nowrap">
+                    {r.minutes}分
+                  </th>
+                  <td className="py-4 text-stone-700 align-top leading-relaxed">{TIME_USE[r.minutes]}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="mt-8 space-y-3 text-sm text-stone-700 leading-loose">
+            {recommended && <p>迷ったら、店のおすすめの「{recommended.name}」から。</p>}
+            <p>
+              ヘッドケアだけ・足つぼだけ・もみほぐしだけを受けたい日は、単体のメニューもあります（
+              <Link href="/menu/head" className={linkClass}>
+                ヘッドケア
+              </Link>
+              ・
+              <Link href="/menu/foot" className={linkClass}>
+                足つぼ
+              </Link>
+              ・
+              <Link href="/menu/body-care" className={linkClass}>
+                もみほぐし
+              </Link>
+              ）。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ===== 施術の流れ ===== */}
       <section className="py-16 lg:py-24 bg-sand-100">
         <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="Guide"
-            ja="コース時間の選び方"
-            lead="セットコースで迷ったときはこちらを参考にしてください。"
-          />
-          <div className="mt-10 space-y-6">
-            <div>
-              <h3 className="text-sm font-medium text-stone-800 mb-3 tracking-wide">ヘッドセットの時間の選び方</h3>
-              <div className="space-y-3">
-                <div className="border border-sand-200 bg-cream-50 p-4">
-                  <div className="flex items-start gap-4">
-                    <span className="font-en text-lg text-brown-400 font-light shrink-0">60分</span>
-                    <p className="text-xs text-stone-700 leading-loose">もみほぐし45分＋ヘッドケア15分。初めての方・仕事帰りにサッと受けたい方に。肩こりと眼精疲労をバランスよくケアできます。</p>
-                  </div>
-                </div>
-                <div className="border border-brown-300 bg-cream-50 p-4">
-                  <div className="flex items-start gap-4">
-                    <span className="font-en text-lg text-brown-400 font-light shrink-0">90分</span>
-                    <p className="text-xs text-stone-700 leading-loose">もみほぐし75分＋ヘッドケア15分。全身をしっかりほぐしながら頭もケアしたい方に。週末のリフレッシュに人気です。</p>
-                  </div>
-                </div>
-                <div className="border border-sand-200 bg-cream-50 p-4">
-                  <div className="flex items-start gap-4">
-                    <span className="font-en text-lg text-brown-400 font-light shrink-0">120分</span>
-                    <p className="text-xs text-stone-700 leading-loose">もみほぐし105分＋ヘッドケア15分。最大限のリラクゼーションを求める方・特別な日のご褒美に。</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div>
-              <h3 className="text-sm font-medium text-stone-800 mb-3 tracking-wide">足つぼセットの時間の選び方</h3>
-              <div className="space-y-3">
-                <div className="border border-sand-200 bg-cream-50 p-4">
-                  <div className="flex items-start gap-4">
-                    <span className="font-en text-lg text-brown-400 font-light shrink-0">60分</span>
-                    <p className="text-xs text-stone-700 leading-loose">もみほぐし30分＋足つぼ30分。初めての方・気軽に試したい方に。全身と足をバランスよくケアできます。</p>
-                  </div>
-                </div>
-                <div className="border border-brown-300 bg-cream-50 p-4">
-                  <div className="flex items-start gap-4">
-                    <span className="font-en text-lg text-brown-400 font-light shrink-0">90分</span>
-                    <p className="text-xs text-stone-700 leading-loose">もみほぐし60分＋足つぼ30分。全身のもみほぐしをしっかり受けながら足つぼも満喫したい方に。</p>
-                  </div>
-                </div>
-                <div className="border border-sand-200 bg-cream-50 p-4">
-                  <div className="flex items-start gap-4">
-                    <span className="font-en text-lg text-brown-400 font-light shrink-0">120分</span>
-                    <p className="text-xs text-stone-700 leading-loose">もみほぐし90分＋足つぼ30分。全身たっぷりほぐしながら足もしっかりケアしたい方・特別なご褒美に。</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ===== Why Combine ===== */}
-      <section className="py-16 lg:py-24 bg-cream-50">
-        <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="Why Combine"
-            ja="セットで受けることのメリット"
-            lead="単体で受けるよりも、セットで受けることで得られるもの。"
-          />
-          <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-8">
-            <div className="bg-cream-50 border border-sand-200 p-8">
-              <p className="font-en text-xs tracking-widest text-brown-400 mb-2">Head Set</p>
-              <h3 className="text-base font-medium text-stone-800 mb-4 tracking-wide">もみほぐし＋ヘッドケア</h3>
-              <p className="text-sm text-stone-700 leading-loose mb-5">
-                肩・首のコリをもみほぐしでほぐした後、頭皮・側頭部・眼周りをヘッドケアでケアすることで、デスクワーク・スマホ疲れに対して首から頭まで連続してアプローチできます。「肩も首も頭も全部つらい」という方の複合的なお悩みに、一度の施術でアプローチできます。
-              </p>
-              <Link
-                href="/menu/head"
-                className="text-xs tracking-widest text-brown-400 border-b border-brown-300 pb-px hover:text-brown-500"
-              >
-                ヘッドケアの詳細を見る →
-              </Link>
-            </div>
-            <div className="bg-cream-50 border border-sand-200 p-8">
-              <p className="font-en text-xs tracking-widest text-brown-400 mb-2">Foot Set</p>
-              <h3 className="text-base font-medium text-stone-800 mb-4 tracking-wide">もみほぐし＋足つぼ</h3>
-              <p className="text-sm text-stone-700 leading-loose mb-5">
-                体全体の筋肉の緊張をもみほぐしでほぐしながら、足裏の反射区を足つぼで刺激することで、全身の血行とリンパの流れをまとめて整えます。「上半身は肩こり、下半身は足のだるさ」という方のニーズにぴったりです。施術後の全身の軽さをぜひ体感してください。
-              </p>
-              <Link
-                href="/menu/foot"
-                className="text-xs tracking-widest text-brown-400 border-b border-brown-300 pb-px hover:text-brown-500"
-              >
-                足つぼの詳細を見る →
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ===== Flow ===== */}
-      <section className="py-16 lg:py-24 bg-cream-100">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="Flow"
-            ja="施術の流れ"
-            lead="初めての方も安心してご来店いただけます。"
-          />
-          <div className="mt-10 space-y-4">
-            {steps.map((s) => (
-              <div key={s.step} className="flex items-start gap-5 border border-sand-200 bg-cream-50 p-5">
-                <span className="font-en text-2xl text-brown-400 font-light shrink-0">{s.step}</span>
+          <SectionHeader en="Flow" ja="施術の流れ" lead={`受付からお会計まで、${STEPS.length}つのステップです。`} />
+          <ol className="mt-10 space-y-4">
+            {STEPS.map((s, i) => (
+              <li key={s.title} className="flex items-start gap-5 border border-sand-200 bg-cream-50 p-5">
+                <span className="font-en text-2xl text-brown-500 font-light shrink-0" aria-hidden="true">
+                  {String(i + 1).padStart(2, '0')}
+                </span>
                 <div>
-                  <p className="text-sm font-medium text-stone-800 mb-1 tracking-wide">{s.title}</p>
-                  <p className="text-xs text-stone-700 leading-loose">{s.desc}</p>
+                  <h3 className="text-sm font-medium text-stone-800 mb-1 tracking-wide">{s.title}</h3>
+                  <p className="text-sm text-stone-700 leading-relaxed">{s.desc}</p>
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
+          </ol>
+          <p className="mt-6 text-sm">
+            <Link href="/access" className={linkClass}>
+              道順・駐車場の案内
+            </Link>
+          </p>
         </div>
       </section>
 
-      {/* ===== Individual Menu Links ===== */}
-      <section className="py-14 bg-sand-100">
-        <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <p className="text-xs tracking-widest text-greige-400 uppercase mb-4">Related Menus &amp; Symptoms</p>
-          <p className="text-sm text-stone-700 mb-6">各単体メニューの詳細・関連するお悩みはこちらからご確認いただけます。</p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 max-w-3xl">
-            {[
-              { label: 'もみほぐし', href: '/menu/body-care', en: 'Body Care' },
-              { label: 'ヘッドケア', href: '/menu/head', en: 'Head Care' },
-              { label: '足つぼ・リフレ', href: '/menu/foot', en: 'Foot Reflexology' },
-              { label: '肩こり・首こり', href: '/symptom/stiff-shoulder', en: 'Stiff Shoulder' },
-              { label: '眼精疲労・頭の重さ', href: '/symptom/eye-fatigue', en: 'Eye Fatigue' },
-              { label: '足のだるさ・むくみ', href: '/symptom/leg-fatigue', en: 'Leg Fatigue' },
-            ].map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="border border-sand-200 bg-cream-50 p-5 hover:border-brown-300 transition-colors"
-              >
-                <p className="font-en text-[10px] tracking-widest text-brown-400 mb-1">{item.en}</p>
-                <p className="text-sm font-medium text-stone-800 tracking-wide">{item.label} →</p>
-              </Link>
+      {/* ===== ご予約の前に ===== */}
+      <section className="py-16 lg:py-24 bg-cream-50" data-cta="set-notes">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="Before You Book" ja="ご予約の前に" />
+          <dl className="mt-8 divide-y divide-sand-200 border-y border-sand-200">
+            {NOTES.map((n) => (
+              <div key={n.term} className="py-4 grid sm:grid-cols-[9rem_1fr] gap-1 sm:gap-6">
+                <dt className="text-sm font-medium text-stone-800">{n.term}</dt>
+                <dd className="text-sm text-stone-700 leading-relaxed">{n.desc}</dd>
+              </div>
             ))}
-          </div>
+          </dl>
         </div>
       </section>
 
       {/* ===== FAQ ===== */}
-      <section className="py-16 lg:py-24 bg-cream-50">
+      <section className="py-16 lg:py-24 bg-cream-100">
         <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="FAQ"
-            ja="よくあるご質問"
-          />
-          <div className="mt-10 space-y-6">
-            {faqs.map((faq, i) => (
-              <div key={i} className="border border-sand-200 bg-cream-50 p-6">
-                <p className="text-sm font-medium text-stone-800 mb-3 tracking-wide">
-                  <span className="font-en text-brown-400 mr-2">Q.</span>
-                  {faq.q}
-                </p>
-                <p className="text-sm text-stone-700 leading-loose pl-5">{faq.a}</p>
+          <SectionHeader en="FAQ" ja="セットコースのよくある質問" />
+          <div className="mt-10 space-y-5">
+            {faqs.map((f) => (
+              <div key={f.q} className="border border-sand-200 bg-cream-50 p-6">
+                <h3 className="text-sm font-medium text-stone-800 mb-3 tracking-wide leading-relaxed">
+                  <span className="font-en text-brown-500 mr-2" aria-hidden="true">
+                    Q.
+                  </span>
+                  {f.q}
+                </h3>
+                <p className="text-sm text-stone-700 leading-loose pl-5">{f.a}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-6 text-sm">
+            <Link href="/faq" className={linkClass}>
+              よくある質問をすべて見る
+            </Link>
+          </p>
+        </div>
+      </section>
+
+      {/* ===== 関連するページ ===== */}
+      <section className="py-16 lg:py-20 bg-cream-50">
+        <div className="max-w-5xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="Related" ja="あわせて見たいページ" />
+          <div className="mt-8 grid sm:grid-cols-2 lg:grid-cols-3 gap-8">
+            {RELATED.map((g) => (
+              <div key={g.title}>
+                <h3 className="text-sm font-medium text-stone-800 tracking-wide mb-3">{g.title}</h3>
+                <ul className="space-y-2.5">
+                  {g.links.map((l) => (
+                    <li key={l.href}>
+                      <Link href={l.href} className={`text-sm ${linkClass}`}>
+                        {l.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ===== CTA ===== */}
-      <section className="py-20 lg:py-28 bg-brown-600 text-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8 text-center">
-          <p className="font-en text-xs tracking-widest text-sand-300 uppercase mb-4">Reservation</p>
-          <h2 className="text-2xl lg:text-3xl font-light tracking-wide mb-6">
-            ご予約はこちらから
-          </h2>
-          <p className="text-sm text-sand-300 leading-loose mb-10">
-            夜0時まで営業中・当日予約OK・無料駐車場完備。<br />
-            君津でセットコースをお探しの方は、ぜひもみほぐし・MARISAへ。
-          </p>
-          <div className="flex flex-wrap justify-center gap-4">
-            <ReserveButton href={BMERIT_URL} label="WEB予約（公式）" variant="light" size="lg" />
-            <ReserveButton href={HPB_URL} label="ホットペッパーで予約" variant="outline" size="lg" />
-          </div>
-        </div>
-      </section>
+      <BookingPanel cta="set-bottom" />
     </>
   )
 }

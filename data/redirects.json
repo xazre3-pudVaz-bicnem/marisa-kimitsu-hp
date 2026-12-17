@@ -1,0 +1,977 @@
+[
+ {
+  "source": "/blog/kimitsu-massage-intro",
+  "destination": "/",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-stiff-shoulder-care",
+  "destination": "/symptom/stiff-shoulder",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/momihogushi-time-selection",
+  "destination": "/guide/course-selection",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/regular-momihogushi-benefits",
+  "destination": "/guide/frequency",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-after-work-massage",
+  "destination": "/scene/after-work",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-lower-back-care",
+  "destination": "/symptom/lower-back",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/head-set-course-appeal",
+  "destination": "/menu/set",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/after-work-relaxation-lifestyle",
+  "destination": "/scene/after-work",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/momihogushi-vs-seitai",
+  "destination": "/guide/what-is-momihogushi",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-relaxation-salon",
+  "destination": "/",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/desk-work-shoulder-care",
+  "destination": "/symptom/desk-work",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/body-care-foot-set-benefits",
+  "destination": "/menu/set",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/first-visit-guide",
+  "destination": "/first",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/kisarazu-access-marisa",
+  "destination": "/area/kisarazu",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/standing-work-foot-care",
+  "destination": "/symptom/leg-fatigue",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-head-spa-guide",
+  "destination": "/guide/head-care",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/after-session-care",
+  "destination": "/guide/after-care",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/sodegaura-marisa-access",
+  "destination": "/area/sodegaura",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-foot-reflexology-guide",
+  "destination": "/guide/foot-reflexology",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/futtsu-marisa-guide",
+  "destination": "/area/futtsu",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-fatigue-recovery",
+  "destination": "/symptom/fatigue",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-acupuncture-menu",
+  "destination": "/menu/acupuncture",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-pair-massage",
+  "destination": "/scene/pair",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/sleep-quality-relaxation",
+  "destination": "/scene/before-sleep",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/beauty-acupuncture-guide",
+  "destination": "/menu/beauty-acupuncture",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-women-friendly-salon",
+  "destination": "/scene/ladies",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-head-care-eye-fatigue",
+  "destination": "/symptom/eye-fatigue",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-full-body-120min",
+  "destination": "/menu/body-care",
+  "reason": "blog-consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-pair-massage-20260724",
+  "destination": "/scene/pair",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/momihogushi-time-selection-20260725",
+  "destination": "/guide/course-selection",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-stiff-shoulder-care-20260726",
+  "destination": "/symptom/stiff-shoulder",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-fatigue-recovery-20260727",
+  "destination": "/symptom/fatigue",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-relaxation-salon-20260728",
+  "destination": "/",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-full-body-120min-20260729",
+  "destination": "/menu/body-care",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/seasonal-change-body-care-20260730",
+  "destination": "/blog/seasonal-change-body-care",
+  "reason": "blog-duplicate"
+ },
+ {
+  "source": "/blog/after-work-relaxation-lifestyle-20260731",
+  "destination": "/scene/after-work",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/standing-work-foot-care-20260801",
+  "destination": "/symptom/leg-fatigue",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/desk-work-shoulder-care-20260802",
+  "destination": "/symptom/desk-work",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-full-body-120min-20260803",
+  "destination": "/menu/body-care",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/beauty-acupuncture-guide-20260804",
+  "destination": "/menu/beauty-acupuncture",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/desk-work-shoulder-care-20260805",
+  "destination": "/symptom/desk-work",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-pair-massage-20260806",
+  "destination": "/scene/pair",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/first-relaxation-salon-guide-20260807",
+  "destination": "/blog/first-relaxation-salon-guide",
+  "reason": "blog-duplicate"
+ },
+ {
+  "source": "/blog/momihogushi-time-selection-20260808",
+  "destination": "/guide/course-selection",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/regular-momihogushi-benefits-20260809",
+  "destination": "/guide/frequency",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/body-maintenance-routine-20260810",
+  "destination": "/blog/body-maintenance-routine",
+  "reason": "blog-duplicate"
+ },
+ {
+  "source": "/blog/beauty-acupuncture-guide-20260811",
+  "destination": "/menu/beauty-acupuncture",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-after-work-massage-20260812",
+  "destination": "/scene/after-work",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-head-care-eye-fatigue-20260813",
+  "destination": "/symptom/eye-fatigue",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/sodegaura-marisa-access-20260814",
+  "destination": "/area/sodegaura",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-head-care-eye-fatigue-20260815",
+  "destination": "/symptom/eye-fatigue",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/sleep-quality-relaxation-20260816",
+  "destination": "/scene/before-sleep",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-pair-massage-20260817",
+  "destination": "/scene/pair",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/momihogushi-time-selection-20260818",
+  "destination": "/guide/course-selection",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-relaxation-salon-20260819",
+  "destination": "/",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/parenting-fatigue-relax-20260820",
+  "destination": "/blog/parenting-fatigue-relax",
+  "reason": "blog-duplicate"
+ },
+ {
+  "source": "/blog/standing-work-foot-care-20260821",
+  "destination": "/symptom/leg-fatigue",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/momihogushi-time-selection-20260822",
+  "destination": "/guide/course-selection",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-stiff-shoulder-care-20260823",
+  "destination": "/symptom/stiff-shoulder",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kisarazu-access-marisa-20260824",
+  "destination": "/area/kisarazu",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/momihogushi-time-selection-20260825",
+  "destination": "/guide/course-selection",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/head-set-course-appeal-20260826",
+  "destination": "/menu/set",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-lower-back-care-20260827",
+  "destination": "/symptom/lower-back",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/head-set-course-appeal-20260828",
+  "destination": "/menu/set",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-foot-reflexology-guide-20260829",
+  "destination": "/guide/foot-reflexology",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/desk-work-shoulder-care-20260830",
+  "destination": "/symptom/desk-work",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-acupuncture-menu-20260831",
+  "destination": "/menu/acupuncture",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/momihogushi-time-selection-20260901",
+  "destination": "/guide/course-selection",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/parenting-fatigue-relax-20260902",
+  "destination": "/blog/parenting-fatigue-relax",
+  "reason": "blog-duplicate"
+ },
+ {
+  "source": "/blog/kimitsu-relaxation-salon-20260903",
+  "destination": "/",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/head-set-course-appeal-20260904",
+  "destination": "/menu/set",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-foot-reflexology-guide-20260905",
+  "destination": "/guide/foot-reflexology",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-foot-reflexology-guide-20260906",
+  "destination": "/guide/foot-reflexology",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/beauty-acupuncture-guide-20260907",
+  "destination": "/menu/beauty-acupuncture",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/beauty-acupuncture-guide-20260908",
+  "destination": "/menu/beauty-acupuncture",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/after-work-relaxation-lifestyle-20260909",
+  "destination": "/scene/after-work",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/seasonal-change-body-care-20260910",
+  "destination": "/blog/seasonal-change-body-care",
+  "reason": "blog-duplicate"
+ },
+ {
+  "source": "/blog/after-session-care-20260911",
+  "destination": "/guide/after-care",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-foot-reflexology-guide-20260912",
+  "destination": "/guide/foot-reflexology",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/first-visit-guide-20260913",
+  "destination": "/first",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-relaxation-salon-20260914",
+  "destination": "/",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-women-friendly-salon-20260915",
+  "destination": "/scene/ladies",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-foot-reflexology-guide-20260916",
+  "destination": "/guide/foot-reflexology",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/momihogushi-time-selection-20260917",
+  "destination": "/guide/course-selection",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/seasonal-change-body-care-20260918",
+  "destination": "/blog/seasonal-change-body-care",
+  "reason": "blog-duplicate"
+ },
+ {
+  "source": "/blog/kimitsu-pair-massage-20260919",
+  "destination": "/scene/pair",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/seasonal-change-body-care-20260920",
+  "destination": "/blog/seasonal-change-body-care",
+  "reason": "blog-duplicate"
+ },
+ {
+  "source": "/blog/desk-work-shoulder-care-20260921",
+  "destination": "/symptom/desk-work",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/desk-work-shoulder-care-20260922",
+  "destination": "/symptom/desk-work",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-fatigue-recovery-20260923",
+  "destination": "/symptom/fatigue",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-lower-back-care-20260924",
+  "destination": "/symptom/lower-back",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-relaxation-salon-20260925",
+  "destination": "/",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-women-friendly-salon-20260926",
+  "destination": "/scene/ladies",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/seasonal-change-body-care-20260927",
+  "destination": "/blog/seasonal-change-body-care",
+  "reason": "blog-duplicate"
+ },
+ {
+  "source": "/blog/kimitsu-acupuncture-menu-20260928",
+  "destination": "/menu/acupuncture",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/desk-work-shoulder-care-20260929",
+  "destination": "/symptom/desk-work",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-after-work-massage-20260930",
+  "destination": "/scene/after-work",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-acupuncture-menu-20261001",
+  "destination": "/menu/acupuncture",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/desk-work-shoulder-care-20261002",
+  "destination": "/symptom/desk-work",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/after-session-care-20261003",
+  "destination": "/guide/after-care",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/beauty-acupuncture-guide-20261004",
+  "destination": "/menu/beauty-acupuncture",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-foot-reflexology-guide-20261005",
+  "destination": "/guide/foot-reflexology",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/beauty-acupuncture-guide-20261006",
+  "destination": "/menu/beauty-acupuncture",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-head-spa-guide-20261007",
+  "destination": "/guide/head-care",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-after-work-massage-20261008",
+  "destination": "/scene/after-work",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-head-care-eye-fatigue-20261009",
+  "destination": "/symptom/eye-fatigue",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-head-spa-guide-20261010",
+  "destination": "/guide/head-care",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-women-friendly-salon-20261011",
+  "destination": "/scene/ladies",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-women-friendly-salon-20261012",
+  "destination": "/scene/ladies",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-full-body-120min-20261013",
+  "destination": "/menu/body-care",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/sleep-quality-relaxation-20261014",
+  "destination": "/scene/before-sleep",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/standing-work-foot-care-20261015",
+  "destination": "/symptom/leg-fatigue",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-pair-massage-20261017",
+  "destination": "/scene/pair",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-acupuncture-menu-20261018",
+  "destination": "/menu/acupuncture",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/parenting-fatigue-relax-20261019",
+  "destination": "/blog/parenting-fatigue-relax",
+  "reason": "blog-duplicate"
+ },
+ {
+  "source": "/blog/kimitsu-lower-back-care-20261020",
+  "destination": "/symptom/lower-back",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/after-session-care-20261021",
+  "destination": "/guide/after-care",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/momihogushi-vs-seitai-20261022",
+  "destination": "/guide/what-is-momihogushi",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/first-visit-guide-20261023",
+  "destination": "/first",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-women-friendly-salon-20261024",
+  "destination": "/scene/ladies",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/after-work-relaxation-lifestyle-20261025",
+  "destination": "/scene/after-work",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-lower-back-care-20261026",
+  "destination": "/symptom/lower-back",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-stiff-shoulder-care-20261027",
+  "destination": "/symptom/stiff-shoulder",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/body-care-foot-set-benefits-20261028",
+  "destination": "/menu/set",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-head-care-eye-fatigue-20261029",
+  "destination": "/symptom/eye-fatigue",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-women-friendly-salon-20261030",
+  "destination": "/scene/ladies",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/seasonal-change-body-care-20261101",
+  "destination": "/blog/seasonal-change-body-care",
+  "reason": "blog-duplicate"
+ },
+ {
+  "source": "/blog/first-visit-guide-20261102",
+  "destination": "/first",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/after-session-care-20261103",
+  "destination": "/guide/after-care",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/after-session-care-20261104",
+  "destination": "/guide/after-care",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/momihogushi-time-selection-20261105",
+  "destination": "/guide/course-selection",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-massage-intro-20261106",
+  "destination": "/",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/momihogushi-time-selection-20261107",
+  "destination": "/guide/course-selection",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/futtsu-marisa-guide-20261108",
+  "destination": "/area/futtsu",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/first-visit-guide-20261109",
+  "destination": "/first",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/momihogushi-vs-seitai-20261110",
+  "destination": "/guide/what-is-momihogushi",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-massage-intro-20261111",
+  "destination": "/",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/parenting-fatigue-relax-20261112",
+  "destination": "/blog/parenting-fatigue-relax",
+  "reason": "blog-duplicate"
+ },
+ {
+  "source": "/blog/body-maintenance-routine-20261113",
+  "destination": "/blog/body-maintenance-routine",
+  "reason": "blog-duplicate"
+ },
+ {
+  "source": "/blog/kimitsu-head-spa-guide-20261114",
+  "destination": "/guide/head-care",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-fatigue-recovery-20261115",
+  "destination": "/symptom/fatigue",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/first-relaxation-salon-guide-20261116",
+  "destination": "/blog/first-relaxation-salon-guide",
+  "reason": "blog-duplicate"
+ },
+ {
+  "source": "/blog/kimitsu-relaxation-salon-20261117",
+  "destination": "/",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-fatigue-recovery-20261118",
+  "destination": "/symptom/fatigue",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/desk-work-shoulder-care-20261119",
+  "destination": "/symptom/desk-work",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-women-friendly-salon-20261120",
+  "destination": "/scene/ladies",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kisarazu-access-marisa-20261121",
+  "destination": "/area/kisarazu",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/after-work-relaxation-lifestyle-20261122",
+  "destination": "/scene/after-work",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/standing-work-foot-care-20261123",
+  "destination": "/symptom/leg-fatigue",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-women-friendly-salon-20261124",
+  "destination": "/scene/ladies",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/first-relaxation-salon-guide-20261125",
+  "destination": "/blog/first-relaxation-salon-guide",
+  "reason": "blog-duplicate"
+ },
+ {
+  "source": "/blog/kimitsu-acupuncture-menu-20261126",
+  "destination": "/menu/acupuncture",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/first-relaxation-salon-guide-20261127",
+  "destination": "/blog/first-relaxation-salon-guide",
+  "reason": "blog-duplicate"
+ },
+ {
+  "source": "/blog/after-work-relaxation-lifestyle-20261128",
+  "destination": "/scene/after-work",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/desk-work-shoulder-care-20261201",
+  "destination": "/symptom/desk-work",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/blog/seasonal-change-body-care-20261204",
+  "destination": "/blog/seasonal-change-body-care",
+  "reason": "blog-duplicate"
+ },
+ {
+  "source": "/blog/head-set-course-appeal-20261205",
+  "destination": "/menu/set",
+  "reason": "blog-duplicate+consolidated"
+ },
+ {
+  "source": "/symptom/neck",
+  "destination": "/symptom/stiff-shoulder",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/symptom/shoulder-blade",
+  "destination": "/symptom/stiff-shoulder",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/symptom/headache",
+  "destination": "/symptom/eye-fatigue",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/symptom/insomnia",
+  "destination": "/scene/before-sleep",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/symptom/sleep-relax",
+  "destination": "/scene/before-sleep",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/symptom/chronic-fatigue",
+  "destination": "/symptom/fatigue",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/symptom/work-fatigue",
+  "destination": "/scene/after-work",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/symptom/cold-body",
+  "destination": "/symptom/leg-fatigue",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/symptom/hip-joint",
+  "destination": "/symptom/lower-back",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/symptom/posture",
+  "destination": "/symptom/desk-work",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/symptom/arm-fatigue",
+  "destination": "/symptom/desk-work",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/symptom/stress",
+  "destination": "/scene/stress",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/scene/women",
+  "destination": "/scene/ladies",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/scene/birthday",
+  "destination": "/scene/pair",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/scene/gift",
+  "destination": "/scene/pair",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/scene/friends",
+  "destination": "/scene/pair",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/scene/regular",
+  "destination": "/guide/frequency",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/area/kimitsu-ic",
+  "destination": "/access",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/area/ichihara",
+  "destination": "/area",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/area/boso",
+  "destination": "/area",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/area/chiba-south",
+  "destination": "/area",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/area/awa",
+  "destination": "/area",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/area/tateyama",
+  "destination": "/area",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/area/minamiboso",
+  "destination": "/area",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/area/kamogawa",
+  "destination": "/area",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/guide/benefits",
+  "destination": "/guide/what-is-momihogushi",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/guide/vs-seitai",
+  "destination": "/guide/what-is-momihogushi",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/guide/kimitsu-massage-guide",
+  "destination": "/guide/what-is-momihogushi",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/blog/kimitsu-head-spa-guide-20261207",
+  "destination": "/guide/head-care",
+  "reason": "blob-duplicate"
+ },
+ {
+  "source": "/blog/chronic-fatigue-care-rhythm",
+  "destination": "/symptom/fatigue",
+  "reason": "blob-consolidated"
+ },
+ {
+  "source": "/blog/cold-feet-winter-reflexology",
+  "destination": "/symptom/leg-fatigue",
+  "reason": "blob-consolidated"
+ },
+ {
+  "source": "/blog/neck-stiffness-selfcare-and-salon",
+  "destination": "/symptom/stiff-shoulder",
+  "reason": "blob-consolidated"
+ },
+ {
+  "source": "/blog/winter-posture-back-care",
+  "destination": "/symptom/desk-work",
+  "reason": "blob-consolidated"
+ },
+ {
+  "source": "/blog/sports-fatigue-relaxation-care",
+  "destination": "/symptom/sports",
+  "reason": "blob-consolidated"
+ },
+ {
+  "source": "/blog/winter-body-heaviness-care",
+  "destination": "/symptom/fatigue",
+  "reason": "blob-consolidated"
+ },
+ {
+  "source": "/area/kimitsu",
+  "destination": "/",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/area/kimitsu-station",
+  "destination": "/access",
+  "reason": "page-consolidated"
+ },
+ {
+  "source": "/guide/price-guide",
+  "destination": "/menu",
+  "reason": "page-consolidated"
+ }
+]

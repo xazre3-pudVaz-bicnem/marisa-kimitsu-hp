@@ -2,8 +2,9 @@
 
 @theme {
   /* Fonts */
-  --font-sans: var(--font-noto-sans), "Hiragino Kaku Gothic ProN", sans-serif;
-  --font-serif: var(--font-noto-serif), "Hiragino Mincho ProN", serif;
+  /* 日本語は端末のフォント（理由は app/layout.tsx）。Windows は游ゴシックの細さを避けてメイリオを先に */
+  --font-sans: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", Meiryo, "Yu Gothic", sans-serif;
+  --font-serif: "Hiragino Mincho ProN", "Yu Mincho", serif;
   --font-en: var(--font-cormorant), Georgia, serif;
 
   /* Color palette — warm cream & neutral */

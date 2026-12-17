@@ -4,14 +4,16 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "tsx scripts/check-facts.ts && next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "check:content": "tsx scripts/check-content.ts",
+    "check:facts": "tsx scripts/check-facts.ts",
+    "test": "tsx --test lib/autopost/__tests__/*.test.ts lib/__tests__/*.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.105.0",
     "@vercel/blob": "^2.9.0",
-    "framer-motion": "^12.40.0",
     "gray-matter": "^4.0.3",
     "next": "16.4.6",
     "react": "19.2.4",

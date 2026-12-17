@@ -2,377 +2,327 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import SectionHeader from '@/components/ui/SectionHeader'
-import ReserveButton from '@/components/ui/ReserveButton'
-import { HPB_URL, BMERIT_URL, SITE_URL } from '@/lib/constants'
+import CourseCards from '@/components/sections/CourseCards'
+import BookingPanel from '@/components/sections/BookingPanel'
+import JsonLd from '@/components/seo/JsonLd'
+import { faqSchema } from '@/lib/schema'
+import { PHONE, SHOP_INFO } from '@/lib/constants'
+import { CATEGORY_LABELS, MENU_VERIFIED_AT, courseById, coursesBy, yen } from '@/data/menu'
+
+/*
+ * コースの選び方（2026-12-16 に作り直し）。料金・内訳・予約の枠はすべて data/menu.ts から出す（表も同じ）。
+ * 「はじめての方には70分が選びやすい長さ」はすすめ方であって、数字（人気・割合）ではない。
+ * 部位からのリンクは /symptom の各ページへ。リンクの文は症状の名前にせず、部位・場面で書く
+ */
+
+const PATH = '/guide/course-selection'
+const TITLE = 'コースの選び方｜MARISA 君津店'
+const B45 = courseById('body-45')
+const B120 = courseById('body-120')
+const DESCRIPTION = `もみほぐし45分${yen(B45.price)}〜120分${yen(B120.price)}、ヘッドセット・足つぼセット、ヘッドケアや足つぼの単体まで。時間・ほぐしたい部位・セットで選ぶ考え方と、料金と予約の枠を並べた比較表です。`
 
 export const metadata: Metadata = {
-  title: 'もみほぐしのコース・時間の選び方ガイド｜MARISA 君津店',
-  description: 'もみほぐしの時間コースの選び方を解説。45分・60分・90分・120分の違い、初めての方向けのコース選び方、目的別おすすめをわかりやすく紹介。',
-  keywords: ['もみほぐし コース 選び方', 'もみほぐし 何分 おすすめ', 'マッサージ 時間 選び方', '60分 90分 違い', '君津 もみほぐし コース'],
+  title: TITLE,
+  description: DESCRIPTION,
+  keywords: ['もみほぐし コース 選び方', 'もみほぐし 何分', 'もみほぐし 70分', 'ヘッドセット 足つぼセット 違い', 'もみほぐし 料金'],
   openGraph: {
-    title: 'もみほぐしのコース・時間の選び方ガイド｜MARISA 君津店',
-    description: '45分・60分・90分・120分の違いと選び方。初めての方向けおすすめ・セットコースの選び方を解説。',
+    title: TITLE,
+    description: DESCRIPTION,
+    url: PATH,
+    siteName: SHOP_INFO.name,
+    images: [{ url: '/og-image.jpg', width: 1200, height: 630 }],
     locale: 'ja_JP',
-    type: 'article',
-    images: [{ url: `${SITE_URL}/og-image.jpg`, width: 1200, height: 630 }],
+    type: 'website',
   },
   twitter: { card: 'summary_large_image' },
-  alternates: { canonical: `${SITE_URL}/guide/course-selection` },
+  alternates: { canonical: PATH },
 }
 
-const articleSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'Article',
-  headline: 'もみほぐしのコース・時間の選び方ガイド',
-  description: 'もみほぐしの時間コースの選び方を解説。45分・60分・90分・120分の違い、初めての方向けのコース選び方、目的別おすすめをわかりやすく紹介。',
-  datePublished: '2026-06-24',
-  dateModified: '2026-06-24',
-  image: `${SITE_URL}/og-image.jpg`,
-  author: {
-    '@type': 'Organization',
-    name: 'もみほぐし・MARISA 君津店',
-    url: SITE_URL,
-    '@id': `${SITE_URL}/#business`,
-  },
-  publisher: {
-    '@type': 'Organization',
-    name: 'もみほぐし・MARISA 君津店',
-    url: SITE_URL,
-    logo: { '@type': 'ImageObject', url: `${SITE_URL}/og-image.jpg` },
-  },
-  mainEntityOfPage: { '@type': 'WebPage', '@id': `${SITE_URL}/guide/course-selection` },
-  about: { '@type': 'Thing', name: 'もみほぐしのコース・時間選択' },
-  inLanguage: 'ja',
-  keywords: 'もみほぐし コース 選び方, もみほぐし 何分 おすすめ, マッサージ 時間 選び方, 60分 90分 違い, 君津 もみほぐし コース',
-}
+const verifiedLabel = (() => {
+  const [y, m, d] = MENU_VERIFIED_AT.split('-').map(Number)
+  return `${y}年${m}月${d}日`
+})()
 
-const faqSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: [
-    {
-      '@type': 'Question',
-      name: '初めてのコース選びで迷ったら何分がいいですか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: '初めての方には60分コース（70分計）をおすすめしています。全身をバランスよくケアできる時間で、施術の流れや自分の体の状態を把握するのに最適です。物足りなければ次回から90分に変更することも簡単です。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '60分と90分の違いは何ですか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: '60分コース（70分計）は全身をひと通りバランスよくほぐすコースです。90分コース（100分計）はより時間をかけて各部位をじっくりほぐせます。特に気になる部位が多い方・深い疲れをリセットしたい方には90分がおすすめです。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '特定の部位だけをほぐしてもらえますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'はい、施術前のカウンセリングで「肩・首だけを重点的に」「腰と脚を中心に」などご希望をお伝えください。時間に合わせてプランを調整します。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: 'セットコースとは何ですか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'セットコースはもみほぐし（全身ほぐし）にヘッドケアまたは足つぼを組み合わせたコースです。全身ほぐしにプラスして特定部位を集中ケアできるため、より深いリラクゼーション感を得やすくなります。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '当日コース変更はできますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'スタッフにご相談ください。ご希望に合わせて可能な範囲で対応します。予約時のコースからの変更は、空き状況によって対応できない場合もあります。',
-      },
-    },
-  ],
-}
+const TOC = [
+  { id: 'time', label: 'もみほぐしの時間で選ぶ' },
+  { id: 'area', label: 'ほぐしたい部位で選ぶ' },
+  { id: 'set', label: 'セットで選ぶ' },
+  { id: 'single', label: 'ヘッドケア・足つぼを単体で選ぶ' },
+  { id: 'table', label: '全コースの比較表' },
+  { id: 'faq', label: 'よくある質問' },
+]
+
+const AREA_LINKS = [
+  { href: '/symptom/stiff-shoulder', label: '肩・首まわり' },
+  { href: '/symptom/lower-back', label: '腰・背中まわり' },
+  { href: '/symptom/eye-fatigue', label: '目元・頭まわり' },
+  { href: '/symptom/leg-fatigue', label: '脚・足裏' },
+  { href: '/symptom/fatigue', label: '全身をほぐしたい日' },
+  { href: '/symptom/desk-work', label: 'デスクワークのあと' },
+  { href: '/symptom/commute-fatigue', label: '運転・車通勤のあと' },
+  { href: '/symptom/sports', label: '運動のあと' },
+]
+
+const TABLE_GROUPS = (['body', 'headset', 'footset', 'head', 'foot'] as const).map((cat) => ({
+  cat,
+  label: CATEGORY_LABELS[cat],
+  courses: coursesBy(cat),
+}))
+
+const B70 = courseById('body-70')
+const B100 = courseById('body-100')
+const H15 = courseById('head-15')
+const F30 = courseById('foot-30')
+
+// よくある質問は、ほかのページ（/menu・/menu/set・/faq）の質問と重ねない。
+// 「予約の枠」「10分サービス」「セットの違い」は本文と表で説明している
+const faqs = [
+  {
+    q: '70分と100分で迷ったら、どちらを選べばいいですか？',
+    a: `${B70.minutes}分は${B70.breakdown}、${B100.minutes}分は${B100.breakdown}で、違いは全身をほぐす時間です。ひととおりほぐしたい日は${B70.minutes}分、時間をかけてほぐしたい日は${B100.minutes}分が選びやすい長さです。`,
+  },
+  {
+    q: '時間があまりとれない日は、どのコースを選べばいいですか？',
+    a: `短めのコースは、もみほぐしなら${B45.minutes}分（首・肩・背中・腰が中心）です。頭まわりだけならヘッドケア${H15.minutes}分、足だけなら足つぼ${F30.minutes}分もあります。予約の枠はコースの時間より長めなので、比較表の「予約の枠」の列もご覧ください。`,
+  },
+  {
+    q: 'コースを決められないときは、相談できますか？',
+    a: `はい。ご予約の前なら、お電話（${PHONE}）でご相談ください。ご来店のあとも、始める前に、ほぐしたい部位や強さの好みをお伝えいただけます。`,
+  },
+]
+
+const related = [
+  { href: '/menu', label: 'メニュー・料金', note: 'すべてのコースと料金' },
+  { href: '/menu/body-care', label: 'もみほぐしのメニュー', note: '45分から120分まで' },
+  { href: '/menu/set', label: 'セットコース', note: 'ヘッドセット・足つぼセット' },
+  { href: '/guide/what-is-momihogushi', label: 'もみほぐしとは', note: 'はじめての方に、まず読んでほしいこと' },
+  { href: '/guide/frequency', label: '通う間隔の考え方', note: '予定とご予算に合わせた通い方' },
+  { href: '/first', label: '初めての方へ', note: '予約から帰るまでの流れ' },
+]
 
 export default function GuideCourseSelectionPage() {
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
-      />
+      <JsonLd data={faqSchema(faqs)} />
 
-      {/* ヘッダー */}
+      {/* ===== ページの見出し ===== */}
       <div className="bg-sand-100 pt-28 pb-12 lg:pt-36 lg:pb-16">
         <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <Breadcrumb
-            items={[
-              { label: 'ガイド', href: '/guide/what-is-momihogushi' },
-              { label: 'コースの選び方' },
-            ]}
-          />
+          <Breadcrumb items={[{ label: 'ガイド', href: '/guide' }, { label: 'コースの選び方' }]} />
           <div className="mt-4">
-            <p className="font-en text-xs tracking-widest uppercase text-brown-400 mb-3">Guide</p>
-            <h1 className="text-3xl lg:text-4xl font-light tracking-wide text-stone-800 leading-snug">
-              もみほぐしコース・時間の選び方ガイド
-            </h1>
+            <p className="font-en text-xs tracking-widest uppercase text-brown-600 mb-3">Guide</p>
+            <h1 className="text-3xl lg:text-4xl font-light tracking-wide text-stone-800 leading-snug">コースの選び方</h1>
             <p className="mt-4 text-stone-700 text-sm leading-loose max-w-2xl">
-              45分・60分・90分・120分——それぞれの違いと、ヘッドセット・足つぼセットの選び方を解説します。
-              初めての方から定期利用の方まで、自分に合ったコースを見つけるためのガイドです。
+              当店のコースは、もみほぐしの時間・ほぐしたい部位・セットの3つから選べます。迷ったときの考え方と、全コースの料金・予約の枠を表にまとめました。
             </p>
-            {/* 目次 */}
-            <nav className="mt-8 bg-cream-50 border border-sand-200 p-5 max-w-xl">
-              <p className="text-xs tracking-widest text-greige-400 uppercase mb-3">Contents</p>
+            <nav aria-label="目次" className="mt-8 bg-cream-50 border border-sand-200 p-5 max-w-xl">
+              <p className="text-xs tracking-widest text-stone-600 mb-3">目次</p>
               <ol className="space-y-2 text-xs text-stone-700">
-                <li><a href="#basics" className="hover:text-brown-500 transition-colors">1. 時間コースの考え方</a></li>
-                <li><a href="#45min" className="hover:text-brown-500 transition-colors">2. 45分コース</a></li>
-                <li><a href="#60min" className="hover:text-brown-500 transition-colors">3. 60分コース（定番）</a></li>
-                <li><a href="#90min" className="hover:text-brown-500 transition-colors">4. 90分コース</a></li>
-                <li><a href="#120min" className="hover:text-brown-500 transition-colors">5. 120分コース</a></li>
-                <li><a href="#set" className="hover:text-brown-500 transition-colors">6. セットコースの選び方</a></li>
-                <li><a href="#first" className="hover:text-brown-500 transition-colors">7. 初めての方へのおすすめ</a></li>
-                <li><a href="#faq" className="hover:text-brown-500 transition-colors">8. よくある質問</a></li>
+                {TOC.map((t, i) => (
+                  <li key={t.id}>
+                    <a href={`#${t.id}`} className="hover:text-brown-500 transition-colors">
+                      {i + 1}. {t.label}
+                    </a>
+                  </li>
+                ))}
               </ol>
             </nav>
           </div>
         </div>
       </div>
 
-      {/* 1. 基本的な考え方 */}
-      <section id="basics" className="py-16 lg:py-24 bg-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="How to Choose" ja="時間コースの考え方" lead="目的と体の状態に合わせて" />
-          <div className="mt-8 space-y-5 text-sm text-stone-700 leading-loose">
-            <p>
-              もみほぐしのコース選びで最も重要なのは「施術時間」です。
-              時間が短すぎると「全然ほぐれなかった」と感じることがあり、
-              長すぎると「疲れてしまった」と感じることもあります。
+      {/* ===== 1. 時間で選ぶ ===== */}
+      <section id="time" className="py-16 lg:py-24 bg-cream-50 scroll-mt-24">
+        <div className="max-w-5xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="By Time" ja="もみほぐしの時間で選ぶ" lead="もみほぐしは、45分・70分・100分・120分の4つです。" />
+          <div className="mt-8 max-w-3xl space-y-4 text-sm text-stone-700 leading-loose">
+            <p className="border-l-2 border-brown-300 pl-4 text-stone-800">
+              はじめての方には、70分（60分＋10分サービス）が選びやすい長さです。全身をひととおりほぐしたうえで、お好きな部位に10分を足せます。
             </p>
-            <p>
-              基本的には「どの部位をほぐしたいか」「どのくらいじっくりケアしたいか」によって選ぶのが良いでしょう。
-              初めての方は60分から始め、物足りなければ次回から長くするというのが定番の選び方です。
-            </p>
+            <p>仕事の合間や遅い時間なら、首・肩・背中・腰を中心にほぐす45分があります。</p>
+            <p>時間に余裕のある日は、100分（90分＋10分サービス）や120分で、全身を時間をかけてほぐせます。</p>
+            <p>予約の枠は、お着替えやご相談の時間を含む目安です。コースの時間より長めに見込んでください。</p>
+          </div>
+          <div className="mt-10">
+            <CourseCards ids={['body-45', 'body-70', 'body-100', 'body-120']} cta="guide-course-body" columns={2} />
           </div>
         </div>
       </section>
 
-      {/* 2〜5: 各コース */}
-      <section id="45min" className="py-16 bg-sand-100">
+      {/* ===== 2. 部位で選ぶ ===== */}
+      <section id="area" className="py-16 lg:py-24 bg-sand-100 scroll-mt-24">
         <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="45 min" ja="45分コース" lead="特定の部位を集中ケア" />
-          <div className="mt-8 space-y-5 text-sm text-stone-700 leading-loose">
-            <div className="bg-cream-50 border border-sand-200 p-6">
-              <div className="flex items-center justify-between mb-3">
-                <p className="font-medium text-stone-800 tracking-wide">45分コース</p>
-                <span className="text-sm text-brown-500 font-en">¥3,900</span>
-              </div>
-              <p className="leading-loose mb-3">
-                短時間で気になる部位を重点的にケアしたい方に向いています。
-                時間があまり取れないが体のケアをしたい方、
-                特定の部位（肩・腰など）を集中してほぐしたい方に適しています。
-              </p>
-              <p className="text-xs bg-sand-100 border border-sand-200 p-3 leading-loose">
-                向いている方：時間が限られている方、特定部位集中ケアをしたい方、
-                会社の昼休み・仕事帰りに短時間で利用したい方
-              </p>
-            </div>
+          <SectionHeader en="By Area" ja="ほぐしたい部位で選ぶ" />
+          <div className="mt-8 space-y-4 text-sm text-stone-700 leading-loose">
+            <p>どのコースでも、その日ほぐしてほしい部位をお伝えいただけます。</p>
+            <p>肩・首・背中に加えて頭まわりも、という日はヘッドセット。足裏も、という日は足つぼセットです。</p>
+            <p>部位や場面ごとのご案内は、次のページにまとめています。</p>
           </div>
-        </div>
-      </section>
-
-      <section id="60min" className="py-16 bg-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="60 min" ja="60分コース（70分計）" lead="最も人気・バランスの良い定番コース" />
-          <div className="mt-8 space-y-5 text-sm text-stone-700 leading-loose">
-            <div className="bg-sand-100 border border-sand-200 p-6">
-              <div className="flex items-center justify-between mb-3">
-                <p className="font-medium text-stone-800 tracking-wide">60分コース（カウンセリング含め70分計）</p>
-                <span className="text-sm text-brown-500 font-en">¥4,500</span>
-              </div>
-              <p className="leading-loose mb-3">
-                MARISAで最も人気の定番コースです。
-                全身をひと通りバランスよくほぐすことができる時間で、
-                背中・腰・肩・首・脚まで対応できます。
-                初めての方にも最もおすすめのコースです。
-              </p>
-              <p className="text-xs bg-cream-50 border border-sand-200 p-3 leading-loose">
-                向いている方：初めての方、全身バランスよくほぐしたい方、
-                週1〜2回の定期利用に
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="90min" className="py-16 bg-sand-100">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="90 min" ja="90分コース（100分計）" lead="じっくり全身をほぐしたい方に" />
-          <div className="mt-8 space-y-5 text-sm text-stone-700 leading-loose">
-            <div className="bg-cream-50 border border-sand-200 p-6">
-              <div className="flex items-center justify-between mb-3">
-                <p className="font-medium text-stone-800 tracking-wide">90分コース（カウンセリング含め100分計）</p>
-                <span className="text-sm text-brown-500 font-en">¥6,400</span>
-              </div>
-              <p className="leading-loose mb-3">
-                全身をじっくりとほぐしたい方に最適なコースです。
-                背中・腰・肩・首・脚・腕など全身をゆったりとケアできます。
-                週末のリフレッシュや長期的な疲れを一気にリセットしたい方に人気です。
-              </p>
-              <p className="text-xs bg-sand-100 border border-sand-200 p-3 leading-loose">
-                向いている方：長期間の疲れをリセットしたい方、週末にゆっくり通いたい方、
-                全身の疲れが慢性化している方
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="120min" className="py-16 bg-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="120 min" ja="120分コース" lead="特別なご褒美・深い疲れに" />
-          <div className="mt-8 space-y-5 text-sm text-stone-700 leading-loose">
-            <div className="bg-sand-100 border border-sand-200 p-6">
-              <div className="flex items-center justify-between mb-3">
-                <p className="font-medium text-stone-800 tracking-wide">120分コース</p>
-                <span className="text-sm text-brown-500 font-en">¥8,400</span>
-              </div>
-              <p className="leading-loose mb-3">
-                最も長い時間でじっくりほぐしたい方のための特別コースです。
-                繁忙期明け・旅行後・運動後など、体に大きな疲れが蓄積した状態に特におすすめです。
-                自分へのご褒美・記念日利用にもご好評です。
-              </p>
-              <p className="text-xs bg-cream-50 border border-sand-200 p-3 leading-loose">
-                向いている方：仕事の繁忙期後・長距離旅行後、
-                「全身を2時間かけてほぐしたい」という方、
-                体への長期蓄積をしっかりリセットしたい方
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 6. セットコース */}
-      <section id="set" className="py-16 bg-sand-100">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Set Courses" ja="セットコースの選び方" lead="ヘッドセット vs 足つぼセット" />
-          <div className="mt-8 space-y-5 text-sm text-stone-700 leading-loose">
-            <p>
-              セットコースはもみほぐしに加え、頭部ケアまたは足つぼをプラスしたお得なメニューです。
-              どちらを選ぶかは、気になる部位によって決めましょう。
-            </p>
-            <div className="grid gap-4 sm:grid-cols-2 mt-4">
-              <div className="bg-cream-50 border border-sand-200 p-5">
-                <p className="font-medium text-stone-800 mb-2 tracking-wide text-sm">ヘッドセット ¥5,400〜</p>
-                <ul className="text-xs text-stone-700 space-y-1.5 leading-loose">
-                  <li>・眼精疲労が気になる方</li>
-                  <li>・頭が重い・頭皮が張っている方</li>
-                  <li>・パソコン・スマホ使いすぎの方</li>
-                  <li>・首こりが強い方</li>
-                </ul>
-                <div className="mt-3 text-xs text-stone-700 leading-loose border-t border-sand-200 pt-3">
-                  <p>60分 ¥5,400 / 90分 ¥6,700 / 120分 ¥8,700</p>
-                </div>
-              </div>
-              <div className="bg-cream-50 border border-sand-200 p-5">
-                <p className="font-medium text-stone-800 mb-2 tracking-wide text-sm">足つぼセット ¥5,500〜</p>
-                <ul className="text-xs text-stone-700 space-y-1.5 leading-loose">
-                  <li>・足のむくみが気になる方</li>
-                  <li>・立ち仕事・歩き仕事の方</li>
-                  <li>・足のだるさ・重さがある方</li>
-                  <li>・全身のリラクゼーションを深めたい方</li>
-                </ul>
-                <div className="mt-3 text-xs text-stone-700 leading-loose border-t border-sand-200 pt-3">
-                  <p>60分 ¥5,500 / 90分 ¥6,900 / 120分 ¥8,900</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 7. 初めての方 */}
-      <section id="first" className="py-16 bg-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="For First Time" ja="初めての方へのおすすめ" lead="まずは60分から始めましょう" />
-          <div className="mt-8 space-y-5 text-sm text-stone-700 leading-loose">
-            <p>
-              初めてMARISAをご利用いただく方には、60分のもみほぐしコースをおすすめしています。
-              全身をひと通りほぐすことで、自分の体のどの部位に緊張が集まっているか、
-              どの部位が特にほぐれやすいかなどを知ることができます。
-            </p>
-            <p>
-              施術前にスタッフがカウンセリングを行いますので、初めての方でも安心してご来店いただけます。
-              「初めてなのでよくわからない」という場合もお気軽にお伝えください。
-              最適な施術内容をご提案します。
-            </p>
-            <p>
-              2回目以降は、最初の施術で感じた体の変化や気になった点をベースに、
-              より自分に合ったコース・時間帯・強さを選んでいただくことができます。
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* FAQ */}
-      <section id="faq" className="py-16 bg-sand-100">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="FAQ" ja="よくある質問" />
-          <div className="mt-8 space-y-4">
-            {faqSchema.mainEntity.map((item, i) => (
-              <div key={i} className="border border-sand-200 bg-cream-50 p-6">
-                <p className="text-sm font-medium text-stone-800 mb-3 tracking-wide">
-                  <span className="font-en text-brown-400 mr-2">Q.</span>{item.name}
-                </p>
-                <p className="text-sm text-stone-700 leading-loose pl-5">{item.acceptedAnswer.text}</p>
-              </div>
+          <ul className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            {AREA_LINKS.map((l) => (
+              <li key={l.href}>
+                <Link
+                  href={l.href}
+                  className="flex h-full items-center justify-center text-center border border-sand-300 bg-cream-50 px-3 py-3 text-stone-700 hover:border-brown-300 hover:text-brown-500 transition-colors"
+                >
+                  {l.label}
+                </Link>
+              </li>
             ))}
-          </div>
-        </div>
-      </section>
-
-      {/* まとめ・関連 */}
-      <section className="py-12 bg-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <p className="text-sm text-stone-700 leading-loose mb-6">
-            初めての方には60分コースから始めることをおすすめします。
-            体の状態・目的に合わせてコースを選び、定期的な通い方で
-            体のコンディションを維持していきましょう。
+          </ul>
+          <p className="mt-4 text-xs">
+            <Link href="/symptom" className="text-brown-600 border-b border-brown-300 pb-px hover:text-brown-500">
+              部位・場面の一覧を見る →
+            </Link>
           </p>
-          <p className="text-xs tracking-widest text-greige-400 mb-4 uppercase">Related</p>
-          <div className="flex flex-wrap gap-3 text-xs">
-            {[
-              { label: 'メニュー・料金', href: '/menu' },
-              { label: 'ボディケアメニュー', href: '/menu/body-care' },
-              { label: 'セットメニュー', href: '/menu/set' },
-              { label: '料金ガイド', href: '/guide/price-guide' },
-            ].map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                className="border border-sand-300 px-3 py-1.5 text-stone-700 hover:border-brown-300 hover:text-brown-500 transition-colors"
-              >
-                {l.label}
+        </div>
+      </section>
+
+      {/* ===== 3. セットで選ぶ ===== */}
+      <section id="set" className="py-16 lg:py-24 bg-cream-50 scroll-mt-24">
+        <div className="max-w-5xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="Set Courses" ja="セットで選ぶ" lead="もみほぐしに、ヘッドケアか足つぼを組み合わせたコースです。" />
+          <div className="mt-8 max-w-3xl space-y-4 text-sm text-stone-700 leading-loose">
+            <p>ヘッドセットは、もみほぐしにヘッドケア（ドライヘッドスパ）を15分組み合わせます。</p>
+            <p>足つぼセットは、もみほぐしに足つぼを30分組み合わせます。</p>
+            <p>60分のセットは、もみほぐしが肩・首・背中など上半身中心です。90分からは、全身のもみほぐしに組み合わせます。</p>
+          </div>
+          <div className="mt-10">
+            <CourseCards ids={['headset-90', 'footset-90']} cta="guide-course-set" columns={2} />
+          </div>
+          <p className="mt-6 text-sm text-stone-700">
+            ほかの長さは、下の比較表と
+            <Link href="/menu/set" className="text-brown-600 underline underline-offset-2">
+              セットコースのページ
+            </Link>
+            でご覧いただけます。
+          </p>
+        </div>
+      </section>
+
+      {/* ===== 4. 単体で選ぶ ===== */}
+      <section id="single" className="py-16 lg:py-20 bg-sand-100 scroll-mt-24">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="Single" ja="ヘッドケア・足つぼを単体で選ぶ" />
+          <div className="mt-8 space-y-4 text-sm text-stone-700 leading-loose">
+            <p>
+              頭まわりだけなら、ヘッドケア15分・30分があります。髪を濡らさないドライのケアです（
+              <Link href="/guide/head-care" className="text-brown-600 underline underline-offset-2">
+                ヘッドケアとは
               </Link>
+              ）。
+            </p>
+            <p>
+              足だけなら、足つぼ30分・60分があります。60分は、足裏からふくらはぎまでほぐします（
+              <Link href="/guide/foot-reflexology" className="text-brown-600 underline underline-offset-2">
+                足つぼとは
+              </Link>
+              ）。
+            </p>
+            <p>
+              もみほぐしと鍼を組み合わせるコースもあります。ご予約は公式WEB予約とお電話だけです（
+              <Link href="/menu/acupuncture" className="text-brown-600 underline underline-offset-2">
+                鍼灸メニュー
+              </Link>
+              ）。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ===== 5. 比較表 ===== */}
+      <section id="table" className="py-16 lg:py-24 bg-cream-50 scroll-mt-24">
+        <div className="max-w-4xl mx-auto px-5 lg:px-8">
+          <SectionHeader
+            en="Compare"
+            ja="全コースの比較表"
+            lead={`料金は税込です。予約の枠は、お着替えやご相談の時間を含む目安です（${verifiedLabel}に予約ページで確認）。`}
+          />
+          <div className="mt-8 overflow-x-auto">
+            <table className="w-full min-w-[600px] text-sm border-collapse">
+              <caption className="sr-only">もみほぐし・セット・単体のコースの内訳・予約の枠・料金</caption>
+              <thead>
+                <tr className="bg-stone-800 text-cream-50 text-xs">
+                  <th scope="col" className="p-3 text-left font-medium tracking-wide">コース</th>
+                  <th scope="col" className="p-3 text-left font-medium tracking-wide">内訳</th>
+                  <th scope="col" className="p-3 text-right font-medium tracking-wide">予約の枠</th>
+                  <th scope="col" className="p-3 text-right font-medium tracking-wide">料金</th>
+                </tr>
+              </thead>
+              {TABLE_GROUPS.map((g) => (
+                <tbody key={g.cat}>
+                  <tr className="bg-sand-100">
+                    <th scope="rowgroup" colSpan={4} className="p-3 text-left text-xs font-medium tracking-wide text-stone-800">
+                      {g.label}
+                    </th>
+                  </tr>
+                  {g.courses.map((c) => (
+                    <tr key={c.id} className="border-b border-sand-200">
+                      <th scope="row" className="p-3 text-left font-normal text-stone-800">
+                        {c.name}
+                        {c.perk && <span className="text-brown-600">※</span>}
+                      </th>
+                      <td className="p-3 text-xs text-stone-700">{c.breakdown ?? '—'}</td>
+                      <td className="p-3 text-right text-stone-700 whitespace-nowrap">約{c.slotMinutes}分</td>
+                      <td className="p-3 text-right text-brown-600 whitespace-nowrap">{yen(c.price)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              ))}
+            </table>
+          </div>
+          <p className="mt-3 text-xs text-stone-600 leading-relaxed">※{B70.condition}</p>
+          <p className="mt-6 text-sm text-stone-700">
+            鍼灸・美容鍼を含む全メニューは、
+            <Link href="/menu" className="text-brown-600 underline underline-offset-2">
+              メニュー・料金
+            </Link>
+            のページにあります。
+          </p>
+        </div>
+      </section>
+
+      {/* ===== 6. よくある質問 ===== */}
+      <section id="faq" className="py-16 lg:py-24 bg-sand-100 scroll-mt-24">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="FAQ" ja="コース選びのよくある質問" />
+          <div className="mt-8 space-y-4">
+            {faqs.map((f) => (
+              <div key={f.q} className="border border-sand-200 bg-cream-50 p-6">
+                <h3 className="text-sm font-medium text-stone-800 mb-3 leading-snug tracking-wide">
+                  <span className="font-en text-brown-600 mr-2" aria-hidden="true">
+                    Q.
+                  </span>
+                  {f.q}
+                </h3>
+                <p className="text-sm text-stone-700 leading-loose pl-5">{f.a}</p>
+              </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* 予約CTA */}
-      <section className="py-20 lg:py-28 bg-brown-600 text-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8 text-center">
-          <p className="font-en text-xs tracking-widest text-sand-300 uppercase mb-4">Reservation</p>
-          <h2 className="text-2xl lg:text-3xl font-light tracking-wide mb-6">ご予約はこちらから</h2>
-          <p className="text-sm text-sand-300 leading-loose mb-10">夜0時まで営業・当日予約OK・無料駐車場完備。</p>
-          <div className="flex flex-wrap justify-center gap-4">
-            <ReserveButton href={HPB_URL} label="ホットペッパーで予約する" variant="light" size="lg" />
-            <ReserveButton href={BMERIT_URL} label="公式サイトで予約する" variant="outline" size="lg" />
-          </div>
+      {/* ===== あわせて読みたい ===== */}
+      <section className="py-12 lg:py-16 bg-cream-50">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <h2 className="text-base font-medium tracking-wide text-stone-800 mb-5">あわせて読みたい</h2>
+          <ul className="grid sm:grid-cols-2 gap-3">
+            {related.map((l) => (
+              <li key={l.href}>
+                <Link
+                  href={l.href}
+                  className="block h-full border border-sand-300 bg-cream-50 px-4 py-3 hover:border-brown-300 transition-colors"
+                >
+                  <span className="block text-sm text-stone-800">{l.label}</span>
+                  <span className="block mt-0.5 text-xs text-stone-600">{l.note}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
+
+      <BookingPanel cta="guide-course-bottom" />
     </>
   )
 }

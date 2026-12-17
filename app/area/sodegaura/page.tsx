@@ -1,293 +1,274 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
 import Link from 'next/link'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import SectionHeader from '@/components/ui/SectionHeader'
-import ReserveButton from '@/components/ui/ReserveButton'
-import { BMERIT_URL, HPB_URL, LINE_URL, SHOP_INFO, SITE_URL } from '@/lib/constants'
+import CourseCards from '@/components/sections/CourseCards'
+import BookingPanel from '@/components/sections/BookingPanel'
+import ReviewSummary from '@/components/sections/ReviewSummary'
+import JsonLd from '@/components/seo/JsonLd'
+import { faqSchema } from '@/lib/schema'
+import { DRIVE_FROM, PHONE, PHONE_TEL, SHOP_INFO } from '@/lib/constants'
+import { courseById, minutesLabel } from '@/data/menu'
+
+/*
+ * 袖ケ浦方面から（2026-12-16 に作り直し）。店は君津市杢師にあり、袖ケ浦市内には無いことをはっきり書く。
+ * 袖ケ浦駅からの道路の名前は確かめていないので書かない（距離・時間だけ。カーナビ・Googleマップの経路案内へ）
+ */
+
+const PATH = '/area/sodegaura'
+const FROM = DRIVE_FROM.sodegauraStation
+const TITLE = '袖ケ浦からのアクセス｜MARISA 君津店'
+const DESCRIPTION = `袖ケ浦駅から君津市杢師の店舗まで約${FROM.km}km・車で${FROM.minutes}が目安です。カーナビの入れ方、館山自動車道の君津ICからの時間、無料駐車場、最終受付${SHOP_INFO.lastOrder}に合わせた予約の考え方をまとめました。`
 
 export const metadata: Metadata = {
-  title: '袖ケ浦からのアクセス・マッサージ｜MARISA 君津店',
-  description: '袖ケ浦方面からもみほぐし・マッサージをお探しの方へ。MARISA 君津店は袖ケ浦から車で約20〜25分。夜0時まで・当日予約OK。',
-  keywords: ['袖ケ浦 マッサージ', '袖ケ浦 もみほぐし', '袖ケ浦 リラクゼーション', '袖ケ浦 肩こり'],
+  title: TITLE,
+  description: DESCRIPTION,
+  keywords: ['袖ケ浦 もみほぐし', '袖ケ浦 リラクゼーション', '袖ケ浦 ドライヘッドスパ', '袖ケ浦から 君津'],
   openGraph: {
-    title: '袖ケ浦からのアクセス・マッサージ｜MARISA 君津店',
-    description: '袖ケ浦方面からもみほぐし・マッサージをお探しの方へ。MARISA 君津店は袖ケ浦から車で約20〜25分。夜0時まで・当日予約OK。',
+    title: TITLE,
+    description: DESCRIPTION,
+    url: PATH,
+    siteName: SHOP_INFO.name,
     images: [{ url: '/og-image.jpg', width: 1200, height: 630 }],
     locale: 'ja_JP',
     type: 'website',
   },
   twitter: { card: 'summary_large_image' },
-  alternates: { canonical: `${SITE_URL}/area/sodegaura` },
+  alternates: { canonical: PATH },
 }
 
-const faqSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: [
-    {
-      '@type': 'Question',
-      name: '袖ケ浦からどのくらいかかりますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: '袖ケ浦市街地からは館山自動車道・袖ケ浦IC〜君津IC経由で車で約20〜25分ほどです。一般道（国道16号・410号経由）でも同程度の時間でアクセスいただけます。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '高速を使うルートを教えてください。',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: '館山自動車道の袖ケ浦インターチェンジ、または木更津南インターチェンジから乗車し、君津インターチェンジで下車してください。インターを出てから店舗まで約10分でお到着いただけます。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '予約は必要ですか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'ご予約なしでのご来店も対応していますが、ご予約いただいた方を優先してご案内します。遠方からお越しの場合は、ホットペッパービューティーからの事前予約がおすすめです。当日予約も受け付けています。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '仕事帰りに使えますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'はい、夜0時まで営業（最終受付23:00）しており、袖ケ浦でのお仕事帰りにも十分間に合います。年中無休ですので、平日・休日を問わずご利用いただけます。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '豊富なメニューがありますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'もみほぐし・ヘッドリラックス・足つぼなど豊富なメニューをご用意しています。また、鍼灸・美容鍼はBMERITよりご予約いただけます。45分¥3,500〜とリーズナブルな価格設定です。',
-      },
-    },
-  ],
-}
+const drive = `約${FROM.km}km・車で${FROM.minutes}`
+const PLAN_IDS = ['body-70', 'body-100', 'headset-90']
 
-const menus = [
-  { name: 'もみほぐし', time: '45分〜', price: '¥3,500〜', href: '/menu/body-care', desc: '肩こり・腰痛・全身の疲れをしっかりほぐします' },
-  { name: 'ヘッドリラックス', time: '60分〜', price: '¥5,000〜', href: '/menu/head', desc: '頭・首・肩のコリをまとめてケア' },
-  { name: '足つぼ', time: '45分〜', price: '¥3,500〜', href: '/menu/foot', desc: '立ち仕事・歩き疲れに。足裏から全身をサポート' },
-  { name: '鍼灸・美容鍼', time: '60分〜', price: '要予約', href: BMERIT_URL, desc: '本格的な鍼施術。BMERITよりご予約ください', external: true },
+const faqs = [
+  {
+    q: '袖ケ浦駅から、どのくらいかかりますか？',
+    a: `袖ケ浦駅からは${drive}が目安です。道路の混み具合で前後します。`,
+  },
+  {
+    q: '袖ケ浦からの道順を教えてください。',
+    a: `通る道は、出発地によって変わります。カーナビに「${SHOP_INFO.address}」と入れるか、Googleマップの経路案内をお使いください。館山自動車道を使う場合は、君津ICから${DRIVE_FROM.kimitsuIc.minutes}です。`,
+  },
+  {
+    q: `片道${FROM.minutes}かけて行くなら、どのコースがいいですか？`,
+    a: '決まりはありません。はじめての方には70分（60分＋10分サービス）が選びやすい長さです。時間をかけて全身をほぐしたい日は、100分（90分＋10分サービス）やヘッドセット90分もあります。',
+  },
+  {
+    q: '夜に袖ケ浦を出ても間に合いますか？',
+    a: `最終受付は${SHOP_INFO.lastOrder}です。移動は${FROM.minutes}が目安なので、着く時刻を見込んでご予約ください。空き状況は公式WEB予約の画面で確かめられます。`,
+  },
+]
+
+const related = [
+  { href: '/access', label: 'アクセス・駐車場', note: '地図と、駐車場の停め方' },
+  { href: '/scene/parking', label: '車でお越しの方へ', note: '駐車場と、車での来店' },
+  { href: '/scene/night', label: '夜遅くのご利用', note: `最終受付${SHOP_INFO.lastOrder}までの使い方` },
+  { href: '/scene/holiday', label: '休日のご利用', note: '時間に余裕のある日に' },
+  { href: '/area/kisarazu', label: '木更津方面から', note: `木更津駅から車で${DRIVE_FROM.kisarazuStation.minutes}` },
+  { href: '/area/futtsu', label: '富津方面（青堀・大貫）から', note: `青堀駅から車で${DRIVE_FROM.aoboriStation.minutes}` },
+  { href: '/area', label: '近隣エリアからお越しの方へ', note: '方面ごとの時間の目安' },
+  { href: '/guide/head-care', label: 'ヘッドケア（ドライヘッドスパ）とは', note: 'ヘッドセットを選ぶ前に' },
 ]
 
 export default function AreaSodegauraPage() {
+  const plan = PLAN_IDS.map(courseById)
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
-      />
+      <JsonLd data={faqSchema(faqs)} />
 
-      {/* Page Header */}
+      {/* ===== ページの見出し ===== */}
       <div className="bg-sand-100 pt-28 pb-12 lg:pt-36 lg:pb-16">
         <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <Breadcrumb
-            items={[
-              { label: '地域・シーン別', href: '/area/kimitsu' },
-              { label: '袖ケ浦方面からお越しの方' },
-            ]}
-          />
+          <Breadcrumb items={[{ label: '近隣エリアから', href: '/area' }, { label: '袖ケ浦から' }]} />
           <div className="mt-4">
-            <p className="font-en text-xs tracking-widest uppercase text-brown-400 mb-3">
-              From Sodegaura
-            </p>
+            <p className="font-en text-xs tracking-widest uppercase text-brown-600 mb-3">From Sodegaura</p>
             <h1 className="text-3xl lg:text-4xl font-light tracking-wide text-stone-800 leading-snug">
-              袖ケ浦方面からのご来店も歓迎しています
+              袖ケ浦方面からお越しの方へ
             </h1>
             <p className="mt-4 text-stone-700 text-sm leading-loose max-w-2xl">
-              袖ケ浦市・木更津方面からお車で約20〜25分。館山自動車道をご利用なら君津インターから約10分でお越しいただけます。MARISA君津店は夜0時まで営業・無料駐車場完備で、遠方からのお客様も安心してご利用いただけます。
+              当店は{SHOP_INFO.address}にあります（袖ケ浦市内ではありません）。袖ケ浦駅からは{drive}が目安です。
             </p>
           </div>
+          <dl className="mt-8 grid sm:grid-cols-3 gap-px bg-sand-200 border border-sand-200 max-w-3xl text-sm">
+            <div className="bg-cream-50 p-4">
+              <dt className="text-xs text-stone-600 mb-1">袖ケ浦駅から</dt>
+              <dd className="text-stone-800">{drive}</dd>
+            </div>
+            <div className="bg-cream-50 p-4">
+              <dt className="text-xs text-stone-600 mb-1">館山自動車道を使うとき</dt>
+              <dd className="text-stone-800">君津ICから{DRIVE_FROM.kimitsuIc.minutes}</dd>
+            </div>
+            <div className="bg-cream-50 p-4">
+              <dt className="text-xs text-stone-600 mb-1">駐車場</dt>
+              <dd className="text-stone-800">{SHOP_INFO.parking}</dd>
+            </div>
+          </dl>
         </div>
       </div>
 
-      {/* Access from Sodegaura */}
+      {/* ===== 道順の調べ方 ===== */}
       <section className="py-16 lg:py-24 bg-cream-50">
         <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Access from Sodegaura" ja="袖ケ浦市からのアクセス詳細" />
-          <div className="mt-8 space-y-5 text-sm text-stone-700 leading-loose">
-            <p>
-              袖ケ浦市からMARISA君津店へは、館山自動車道（館山道）をご利用いただくのが最も便利です。袖ケ浦インターチェンジまたは木更津南インターチェンジから乗車し、君津インターチェンジで下車してください。インターを出てから店舗まで約10分ほどで到着します。
-            </p>
-            <p>
-              一般道をご利用の場合は、国道127号線または国道16号・410号を経由して君津市方面へお越しください。袖ケ浦市街地からは約20〜25分を目安にお越しいただけます。木更津方面からお越しの方も同様のルートでアクセス可能です。
-            </p>
-            <p>
-              袖ケ浦市は千葉県の中でも交通の便が良いエリアで、君津との往来も比較的スムーズです。袖ケ浦海浜公園や袖ケ浦市街地から君津のMARISAへは、都市部のサロンへ行くよりもかえって近い場合もあります。
-            </p>
-            <p>
-              夜0時まで営業しているため、袖ケ浦・木更津エリアでお仕事をされている方が仕事帰りにお立ち寄りいただくことも可能です。無料駐車場を完備していますので、お車でお越しの方も安心してご利用ください。カーナビには「千葉県君津市杢師3-20-10」とご入力ください。
-            </p>
+          <SectionHeader
+            en="Route"
+            ja="道順の調べ方"
+            lead="通る道は出発地によって変わるため、ここでは道路の名前をご案内していません。"
+          />
+          <div className="mt-8 space-y-4 text-sm text-stone-700 leading-loose">
+            <p>カーナビには、住所「{SHOP_INFO.address}」を入れてください。</p>
+            <p>スマートフォンなら、Googleマップの経路案内で、その時間の道路の様子に合わせた道順を確かめられます。</p>
+            <p>館山自動車道を使う場合は、君津ICから{DRIVE_FROM.kimitsuIc.minutes}です。</p>
+            <p>着いたら、{SHOP_INFO.landmark}</p>
           </div>
-
-          {/* Route summary */}
-          <div className="mt-10 bg-sand-100 border border-sand-200 p-6 space-y-3 text-sm">
-            <p className="font-medium text-stone-800 tracking-wide mb-4">袖ケ浦からのルート目安</p>
-            <div className="flex gap-4 text-stone-700">
-              <span className="text-brown-400 shrink-0">●</span>
-              <span>袖ケ浦IC → 館山自動車道南下 → 君津IC → MARISA（約20〜25分）</span>
-            </div>
-            <div className="flex gap-4 text-stone-700">
-              <span className="text-brown-400 shrink-0">●</span>
-              <span>袖ケ浦市街地 → 国道16号・410号 → 君津市杢師 → MARISA（約20〜25分）</span>
-            </div>
-          </div>
+          <a
+            href={SHOP_INFO.googleMapRouteUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-6 inline-flex items-center border border-brown-400 text-brown-600 text-xs tracking-widest px-5 py-2.5 hover:bg-brown-500 hover:text-cream-50 transition-colors"
+          >
+            Googleマップで経路を見る
+          </a>
+          <figure className="mt-10">
+            <Image
+              src="/LINE_ALBUM_もみほぐしMARISA_260615_1.jpg"
+              alt="白い平屋の店舗の正面。入口の上に「もみほぐし marisa」の看板がある"
+              width={2048}
+              height={1365}
+              sizes="(min-width: 768px) 720px, 100vw"
+              className="w-full h-auto"
+            />
+            <figcaption className="mt-2 text-xs text-stone-600">店舗の正面。白い建物と看板が目印です。</figcaption>
+          </figure>
         </div>
       </section>
 
-      {/* Why Sodegaura residents choose MARISA */}
-      <section className="py-16 lg:py-24 bg-cream-100">
+      {/* ===== 駐車場 ===== */}
+      <section className="py-16 lg:py-20 bg-sand-100">
         <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Why Choose MARISA" ja="袖ケ浦・木更津方面の方に選ばれる理由" />
-          <div className="mt-8 space-y-5 text-sm text-stone-700 leading-loose">
+          <SectionHeader en="Parking" ja="駐車場" />
+          <div className="mt-8 space-y-4 text-sm text-stone-700 leading-loose">
+            <p>{SHOP_INFO.parkingDetail}</p>
             <p>
-              袖ケ浦・木更津エリアには多くのリラクゼーションサロンがありますが、MARISA君津店を選ぶお客様からは「ゆったりとした空間で丁寧な施術を受けられる」という声を多くいただいています。
-            </p>
-            <p>
-              君津インターから約10分というアクセスの良さは、袖ケ浦・木更津方面から高速道路をご利用のお客様にとって大きなメリットです。お仕事帰りや買い物の帰りなど、ちょっとしたついでにお立ち寄りいただけます。
-            </p>
-            <p>
-              もみほぐし45分3,500円〜という価格設定で、肩こりや腰痛、全身疲労など幅広いお悩みに対応しています。ヘッドリラックスや足つぼのメニューも充実しており、体の状態に合わせてお選びいただけます。
-            </p>
-            <p>
-              年中無休・夜0時まで（最終受付23:00）の営業で、定期的に通いやすい環境を整えています。ホットペッパービューティーからいつでもオンライン予約ができますので、袖ケ浦・木更津方面からお越しの際は事前にご予約いただくとスムーズです。
-            </p>
-            <p>
-              鍼灸・美容鍼のメニューもご用意しており、もみほぐしでは届きにくい体の深部からのケアにも対応しています。鍼灸のご予約はBMERITよりお申し込みください。
+              停め方の詳しいご案内は、
+              <Link href="/scene/parking" className="text-brown-600 underline underline-offset-2">
+                車でお越しの方へ
+              </Link>
+              のページにまとめています。
             </p>
           </div>
         </div>
       </section>
 
-      {/* Menu Cards */}
+      {/* ===== 予約の考え方 ===== */}
+      <section className="py-16 lg:py-24 bg-cream-50">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="Plan" ja={`片道${FROM.minutes}の移動を見込んだ予約`} />
+          <div className="mt-8 space-y-4 text-sm text-stone-700 leading-loose">
+            <p>営業は{SHOP_INFO.hours}です。</p>
+            <p className="border-l-2 border-brown-300 pl-4 text-stone-800">
+              最終受付の{SHOP_INFO.lastOrder}に間に合うよう、移動の時間を見込んでご予約ください。
+            </p>
+            <p>予約の画面に出る時間は、お着替えやご相談を含む目安です。コースの時間より長めになります。</p>
+          </div>
+          <div className="mt-6 overflow-x-auto">
+            <table className="w-full min-w-[420px] text-sm border-collapse">
+              <caption className="sr-only">コースの時間と、予約の枠の目安</caption>
+              <thead>
+                <tr className="bg-stone-800 text-cream-50 text-xs">
+                  <th scope="col" className="p-3 text-left font-medium tracking-wide">コース</th>
+                  <th scope="col" className="p-3 text-left font-medium tracking-wide">施術の時間</th>
+                  <th scope="col" className="p-3 text-left font-medium tracking-wide">予約の枠（目安）</th>
+                </tr>
+              </thead>
+              <tbody>
+                {plan.map((c) => (
+                  <tr key={c.id} className="border-b border-sand-200">
+                    <th scope="row" className="p-3 text-left font-normal text-stone-800">{c.name}</th>
+                    <td className="p-3 text-stone-700 whitespace-nowrap">{minutesLabel(c)}</td>
+                    <td className="p-3 text-stone-700 whitespace-nowrap">約{c.slotMinutes}分</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-6 space-y-4 text-sm text-stone-700 leading-loose">
+            <p>帰りも同じくらいの運転になります。帰る前に、ひと息つく時間も見込んでおくと慌てません。</p>
+            <p>空き状況は、公式WEB予約の画面で確かめられます。当日のご予約も受け付けています。</p>
+            <p>
+              遅れそうなときは、
+              <a href={PHONE_TEL} className="text-brown-600 underline underline-offset-2">
+                お電話（{PHONE}）
+              </a>
+              でお知らせください。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ===== コース ===== */}
       <section className="py-16 lg:py-24 bg-sand-100">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Menu" ja="対応メニュー" lead="袖ケ浦方面からお越しの方にもご利用いただけるメニューをご紹介します" />
-          <div className="mt-8 grid gap-4 sm:grid-cols-2">
-            {menus.map((m) => (
-              <Link
-                key={m.name}
-                href={m.href}
-                target={m.external ? '_blank' : undefined}
-                rel={m.external ? 'noopener noreferrer' : undefined}
-                className="block bg-cream-50 border border-sand-200 p-5 hover:border-brown-300 transition-colors"
-              >
-                <p className="font-medium text-stone-800 tracking-wide mb-1">{m.name}</p>
-                <p className="text-xs text-greige-400 mb-2">{m.time} / {m.price}</p>
-                <p className="text-xs text-stone-700 leading-relaxed">{m.desc}</p>
-              </Link>
-            ))}
+        <div className="max-w-5xl mx-auto px-5 lg:px-8">
+          <SectionHeader
+            en="Courses"
+            ja="移動の時間に見合うコース"
+            lead="決まりはありません。移動の時間をかけて来る日は、長めのコースを選ぶ方法もあります。"
+          />
+          <div className="mt-8 max-w-3xl space-y-3 text-sm text-stone-700 leading-loose">
+            <p>はじめての方には、70分（60分＋10分サービス）が選びやすい長さです。</p>
+            <p>時間をかけて全身をほぐしたい日は、100分（90分＋10分サービス）があります。</p>
+            <p>頭まわりもほぐしたい日は、全身のもみほぐしにヘッドケアを15分組み合わせるヘッドセット90分があります。</p>
+          </div>
+          <div className="mt-10">
+            <CourseCards ids={PLAN_IDS} cta="area-sodegaura-courses" />
+          </div>
+          <div className="mt-6">
+            <ReviewSummary compact />
           </div>
         </div>
       </section>
 
-      {/* Shop info table */}
-      <section className="py-12 bg-cream-50">
+      {/* ===== よくある質問 ===== */}
+      <section className="py-16 lg:py-24 bg-cream-50">
         <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Shop Info" ja="店舗情報" />
-          <dl className="mt-6 divide-y divide-sand-200 text-sm">
-            {[
-              { label: '店舗名', value: SHOP_INFO.name },
-              { label: '住所', value: SHOP_INFO.address },
-              { label: '営業時間', value: '10:00〜24:00（最終受付23:00）年中無休' },
-              { label: '駐車場', value: '無料駐車場あり（店舗前）' },
-              { label: '袖ケ浦から', value: '車で約20〜25分（館山自動車道・君津IC経由）' },
-              { label: '君津ICから', value: '車で約10分' },
-            ].map((item) => (
-              <div key={item.label} className="flex gap-6 py-3">
-                <dt className="w-28 shrink-0 text-greige-400 tracking-wide">{item.label}</dt>
-                <dd className="text-stone-700 leading-loose">{item.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </section>
-
-      {/* FAQ */}
-      <section className="py-16 bg-sand-100">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="FAQ" ja="よくある質問" />
+          <SectionHeader en="FAQ" ja="袖ケ浦方面からのよくある質問" />
           <div className="mt-8 space-y-4">
-            {faqSchema.mainEntity.map((item, i) => (
-              <div key={i} className="border border-sand-200 bg-cream-50 p-6">
-                <p className="text-sm font-medium text-stone-800 mb-3 tracking-wide">
-                  <span className="font-en text-brown-400 mr-2">Q.</span>
-                  {item.name}
-                </p>
-                <p className="text-sm text-stone-700 leading-loose pl-5">
-                  {item.acceptedAnswer.text}
-                </p>
+            {faqs.map((f) => (
+              <div key={f.q} className="border border-sand-200 bg-sand-100 p-6">
+                <h3 className="text-sm font-medium text-stone-800 mb-3 leading-snug tracking-wide">
+                  <span className="font-en text-brown-600 mr-2" aria-hidden="true">
+                    Q.
+                  </span>
+                  {f.q}
+                </h3>
+                <p className="text-sm text-stone-700 leading-loose pl-5">{f.a}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Related links */}
-      <section className="py-12 bg-cream-50">
+      {/* ===== あわせて読みたい ===== */}
+      <section className="py-12 lg:py-16 bg-sand-100">
         <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <p className="text-xs tracking-widest text-greige-400 mb-4 uppercase">Related</p>
-          <div className="flex flex-wrap gap-3 text-xs">
-            {[
-              { label: '君津でマッサージをお探しの方', href: '/area/kimitsu' },
-              { label: '木更津方面からお越しの方', href: '/area/kisarazu' },
-              { label: '君津IC近くのマッサージ', href: '/area/kimitsu-ic' },
-              { label: 'アクセス・駐車場', href: '/access' },
-              { label: 'メニュー・料金', href: '/menu' },
-              { label: 'よくある質問', href: '/faq' },
-            ].map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                className="border border-sand-300 px-3 py-1.5 text-stone-700 hover:border-brown-300 hover:text-brown-500 transition-colors"
-              >
-                {l.label}
-              </Link>
+          <h2 className="text-base font-medium tracking-wide text-stone-800 mb-5">あわせて読みたい</h2>
+          <ul className="grid sm:grid-cols-2 gap-3">
+            {related.map((l) => (
+              <li key={l.href}>
+                <Link
+                  href={l.href}
+                  className="block h-full border border-sand-300 bg-cream-50 px-4 py-3 hover:border-brown-300 transition-colors"
+                >
+                  <span className="block text-sm text-stone-800">{l.label}</span>
+                  <span className="block mt-0.5 text-xs text-stone-600">{l.note}</span>
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </section>
 
-      {/* CTA */}
-      <section className="py-20 lg:py-28 bg-brown-600 text-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8 text-center">
-          <p className="font-en text-xs tracking-widest text-sand-300 uppercase mb-4">
-            Reservation
-          </p>
-          <h2 className="text-2xl lg:text-3xl font-light tracking-wide mb-6">
-            ご予約はこちらから
-          </h2>
-          <p className="text-sm text-sand-300 leading-loose mb-10">
-            夜0時まで営業・当日予約OK・無料駐車場完備。袖ケ浦・木更津方面からのご来店もお気軽にどうぞ。
-          </p>
-          <div className="flex flex-wrap justify-center gap-4">
-            <ReserveButton
-              href={HPB_URL}
-              label="ホットペッパーで予約する"
-              variant="light"
-              size="lg"
-            />
-            {LINE_URL && (
-              <ReserveButton
-                href={LINE_URL}
-                label="LINEで問い合わせ"
-                variant="outline"
-                size="lg"
-              />
-            )}
-            <ReserveButton
-              href="/access"
-              label="アクセスを確認する"
-              variant="outline"
-              size="lg"
-            />
-          </div>
-        </div>
-      </section>
+      <BookingPanel cta="area-sodegaura-bottom" />
     </>
   )
 }

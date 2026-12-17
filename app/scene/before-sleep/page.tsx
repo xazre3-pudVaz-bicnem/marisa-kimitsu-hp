@@ -1,17 +1,48 @@
 ﻿import type { Metadata } from 'next'
 import Link from 'next/link'
+import Image from 'next/image'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import SectionHeader from '@/components/ui/SectionHeader'
 import ReserveButton from '@/components/ui/ReserveButton'
-import { HPB_URL } from '@/lib/constants'
+import CourseCards from '@/components/sections/CourseCards'
+import BookingPanel from '@/components/sections/BookingPanel'
+import JsonLd from '@/components/seo/JsonLd'
+import { faqSchema } from '@/lib/schema'
+import { PHONE, PHONE_TEL, SHOP_INFO } from '@/lib/constants'
+import { courseById } from '@/data/menu'
+
+/*
+ * 眠る前のひととき：遅い時間に始められるコースの目安、施術のあいだの過ごし方、帰り道と帰ってから。
+ * 眠りについての約束（よく眠れる・寝つき・睡眠の質 など）は書かない。来る時間帯の案内として書く
+ */
+
+const toMin = (t: string) => {
+  const [h, m] = t.split(':').map(Number)
+  return h * 60 + m
+}
+const hhmm = (min: number) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`
+
+const CLOSE = toMin(SHOP_INFO.closeTime)
+const LAST = toMin(SHOP_INFO.lastOrder)
+const latestStart = (slot: number) => Math.min(LAST, CLOSE - slot)
+
+const head15 = courseById('head-15')
+const head30 = courseById('head-30')
+const b45 = courseById('body-45')
+const hs60 = courseById('headset-60')
+
+const LATE_IDS = ['head-15', 'head-30', 'body-45', 'foot-30', 'headset-60', 'body-70']
 
 export const metadata: Metadata = {
-  title: '就寝前・夜のリラックスケア｜MARISA 君津店',
-  description: '君津で就寝前・夜のリラックスケアならMARISA。体の緊張をほぐして眠りやすい状態に。ヘッドセット・もみほぐし60分が人気。夜0時まで営業・最終受付23時。当日予約OK。',
-  keywords: ['君津 寝る前 マッサージ', '君津 就寝前 もみほぐし', '君津 夜 リラックス ケア', '君津 眠りやすくなる マッサージ'],
+  title: '眠る前のひとときに｜MARISA 君津店',
+  description: `一日の終わりに、横になって過ごす時間を。営業${SHOP_INFO.hours}。遅い時間に始められるコースの目安と、受けたあとの帰り道・帰ってからの過ごし方をまとめました。`,
+  keywords: ['君津 もみほぐし 寝る前', '君津 ヘッドスパ 夜', '君津 もみほぐし 夜遅く', '寝る前 ヘッドケア'],
   openGraph: {
-    title: '就寝前・夜のリラックスケア｜MARISA 君津店',
-    description: '就寝前に体をほぐして眠りやすい状態に。夜0時まで営業・最終受付23時。君津MARISA。',
+    title: '眠る前のひとときに｜MARISA 君津店',
+    description: '遅い時間に始められるコースの目安と、受けたあとの帰り道のこと。',
+    url: '/scene/before-sleep',
+    siteName: SHOP_INFO.name,
+    images: [{ url: '/og-image.jpg', width: 1200, height: 630 }],
     locale: 'ja_JP',
     type: 'website',
   },
@@ -19,207 +50,253 @@ export const metadata: Metadata = {
   alternates: { canonical: '/scene/before-sleep' },
 }
 
-const faqSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: [
-    {
-      '@type': 'Question',
-      name: '就寝前にほぐしてもらうと眠れますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: '体の緊張がほぐれると、自然とリラックスしやすい状態になります。「施術後に帰宅してすぐ眠れた」というお声を多くいただいています。ただし個人差がありますので、ご自身の体の状態をご確認ください。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '夜遅い時間でも受けられますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'はい、最終受付は23:00です。23時からでも60分コースをしっかり受けていただけます。夜0時まで営業していますので、仕事帰りの遅い時間でも安心してお越しください。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '施術後すぐ帰れますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'はい、施術後はお着替えいただいてすぐにお帰りいただけます。施術後の体が温まった状態のままご帰宅いただき、そのままリラックスした状態で就寝いただけます。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '施術中に眠くなっても大丈夫ですか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'はい、施術中に眠くなる方も多くいらっしゃいます。うとうとされながら施術を受けていただいてまったく問題ありません。体がリラックスしているサインですので、安心してお任せください。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: 'どのコースが就寝前に向いていますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: '頭・首・肩の緊張をほぐしたい方にはヘッドセット60分がおすすめです。全身をほぐしてリラックスしたい方にはもみほぐし60分が人気です。どちらも施術後にリラックスしやすい状態になりやすく、就寝前のケアとして多くの方に選ばれています。',
-      },
-    },
-  ],
-}
+const FACTS = [`最終受付 ${SHOP_INFO.lastOrder}`, `閉店 ${SHOP_INFO.closeTime}`, '着替えあり', '当日予約OK', '無料駐車場']
+
+const DURING = [
+  {
+    title: '話さずに過ごしても',
+    body: '施術のあいだは、話さずに過ごしてもかまいません。強さと、ほぐしてほしい部位だけ、はじめにお伝えください。',
+  },
+  {
+    title: '頭のケアは、髪を濡らさずに',
+    body: 'ヘッドケアは、髪を濡らさないドライのケアです。受けたあとに、髪を乾かす時間はいりません。',
+  },
+  {
+    title: '服装は、そのままで',
+    body: '施術用の着替えは、お店に用意しています。仕事の服でも、くつろいだ服でも、そのままお越しください。',
+  },
+]
+
+const FAQS = [
+  {
+    q: '眠る前の時間なら、どのコースが選びやすいですか？',
+    a: `遅い時間でも始めやすいのは、予約の枠が短いコースです。${head30.name}と${b45.name}は${hhmm(latestStart(Math.max(head30.slotMinutes, b45.slotMinutes)))}まで、${hs60.name}は${hhmm(latestStart(hs60.slotMinutes))}までの開始が目安です。`,
+  },
+  {
+    q: '頭のケアだけを、短い時間で受けられますか？',
+    a: `受けられます。ヘッドケアは単体で${head15.minutes}分と${head30.minutes}分があり、予約の枠は約${head15.slotMinutes}分と約${head30.slotMinutes}分です。どちらも、最終受付の${SHOP_INFO.lastOrder}までに始められる長さです。`,
+  },
+  {
+    q: '受けたあと、そのまま帰って休めますか？',
+    a: '着替えてお帰りいただけます。予約の枠には、着替えの時間も入っています。車でお帰りのときは、すぐに出発せず、少し休んでから運転してください。',
+  },
+]
+
+const RELATED = [
+  { label: '夜遅くに', href: '/scene/night', desc: 'すべてのコースの、開始の時刻の目安' },
+  { label: '仕事帰りに', href: '/scene/after-work', desc: 'コースごとの、終わる時間の目安' },
+  { label: 'ヘッドケア', href: '/menu/head', desc: '髪を濡らさないドライの頭のケア' },
+  { label: 'ヘッドケアのガイド', href: '/guide/head-care', desc: '受ける前に知っておきたいこと' },
+  { label: '施術のあとの過ごし方', href: '/guide/after-care', desc: '入浴やお酒など、その日の過ごし方' },
+  { label: '気分を切り替えたい日に', href: '/scene/stress', desc: '短い時間でも、自分のための時間を' },
+]
+
+const linkCls = 'text-brown-600 border-b border-brown-300 pb-px hover:text-brown-500'
 
 export default function SceneBeforeSleepPage() {
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
-      />
+      <JsonLd data={faqSchema(FAQS)} />
 
+      {/* ===== Hero ===== */}
       <div className="bg-sand-100 pt-28 pb-12 lg:pt-36 lg:pb-16">
         <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <Breadcrumb items={[{ label: '地域・シーン別', href: '/area/kimitsu' }, { label: '就寝前・夜のケアに' }]} />
-          <div className="mt-4">
-            <p className="font-en text-xs tracking-widest uppercase text-brown-400 mb-3">Before Sleep</p>
+          <Breadcrumb items={[{ label: 'ご利用シーン', href: '/scene' }, { label: '眠る前のひとときに' }]} />
+          <div className="mt-4 max-w-2xl">
+            <p className="font-en text-xs tracking-widest uppercase text-brown-600 mb-3">Before Sleep</p>
             <h1 className="text-3xl lg:text-4xl font-light tracking-wide text-stone-800 leading-snug">
-              就寝前に体をほぐして、ゆっくり眠る
+              一日の終わり、
+              <br />
+              眠る前のひとときに
             </h1>
-            <p className="mt-4 text-stone-700 text-sm leading-loose max-w-2xl">
-              体の緊張をほぐしてリラックスした状態で帰宅→そのまま就寝。夜0時まで営業・最終受付23時のMARISAなら、仕事帰りの夜遅い時間でも就寝前のケアが実現できます。
+            <p className="mt-5 text-stone-700 text-sm leading-loose">
+              用事をすませたあと、眠る前に少しだけ、横になって過ごす時間を。営業は{SHOP_INFO.hours}です。
+              遅い時間に始められるコースの目安と、受けたあとの帰り道のことをまとめました。
             </p>
+            <ul className="mt-5 flex flex-wrap gap-2" aria-label="お店の基本情報">
+              {FACTS.map((f) => (
+                <li key={f} className="text-xs tracking-wide text-brown-700 bg-cream-50 border border-sand-300 px-3 py-1.5">
+                  {f}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-7 flex flex-col sm:flex-row gap-3" data-cta="before-sleep-hero">
+              <ReserveButton label="空き状況を見る・予約する" cta="before-sleep-hero" />
+              <a
+                href={PHONE_TEL}
+                className="inline-flex items-center justify-center px-7 py-3.5 text-sm tracking-widest border border-brown-400 text-brown-600 hover:bg-cream-50 transition-colors"
+              >
+                電話する（{PHONE}）
+              </a>
+            </div>
           </div>
         </div>
       </div>
 
+      {/* ===== 遅い時間に始めるなら ===== */}
       <section className="py-16 lg:py-24 bg-cream-50">
         <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Before Sleep" ja="就寝前のほぐしが効果的な理由" lead="体の緊張と眠りの関係" />
-          <div className="mt-8 space-y-5 text-sm text-stone-700 leading-loose">
-            <p>
-              仕事や日常の疲れで体が緊張したままの状態で眠ろうとすると、なかなかリラックスできないことがあります。筋肉の緊張が続いていると、横になっても体の重さや張りが気になり、深く眠りに入りにくくなることがあります。
-            </p>
-            <p>
-              就寝前にもみほぐしを受けることで、体の緊張をほぐし、リラックスしやすい状態に整えることができます。施術中はゆっくりとした環境の中で体をほぐしていただき、施術後は体が温まった状態になります。そのまま帰宅してベッドに入ることで、リラックスした状態で休みやすくなります。
-            </p>
-            <p>
-              特に首・肩・頭まわりのほぐしは、頭の重さや緊張をやわらげやすくするとして多くのお客様に喜ばれています。眠る前のルーティンにMARISAでのもみほぐしを取り入れることで、一日の疲れをリセットする習慣が生まれます。
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="py-16 bg-sand-100">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Why MARISA" ja="MARISAが就寝前ケアに選ばれる理由" lead="夜0時まで営業している安心感" />
-          <div className="mt-10 grid gap-5">
-            {[
-              {
-                title: '最終受付23時・夜0時まで営業',
-                body: '仕事帰りや夜の帰宅途中でもお気軽にご来店いただけます。「何時まで大丈夫か」という心配が不要な、夜遅い時間帯にも対応したサロンです。',
-              },
-              {
-                title: '施術後すぐ帰宅できる',
-                body: '施術が終わったらお着替えしてすぐにお帰りいただけます。施術後の体が温まった状態のままご帰宅いただき、そのまま就寝できます。',
-              },
-              {
-                title: '照明を落とした落ち着いた空間',
-                body: '就寝前のご利用を想定して、落ち着いた雰囲気の空間でリラックスしやすい環境をご用意しています。施術中に眠くなっても大丈夫です。',
-              },
-              {
-                title: '無料駐車場で夜も安心',
-                body: '店舗前に無料駐車場があります。夜遅い時間でもお車で安心してお越しいただけます。',
-              },
-            ].map((item, i) => (
-              <div key={i} className="bg-cream-50 border border-sand-200 p-6">
-                <p className="font-medium text-stone-800 mb-2 tracking-wide text-sm">{item.title}</p>
-                <p className="text-sm text-stone-700 leading-loose">{item.body}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="py-16 bg-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Recommended" ja="就寝前におすすめのコース" lead="体をリラックス状態に整えるために" />
-          <div className="mt-8 space-y-4">
-            <div className="bg-sand-100 border border-sand-200 p-6">
-              <p className="font-medium text-stone-800 mb-2 tracking-wide">ヘッドセット 60分〜（頭をほぐして眠りやすく）</p>
-              <p className="text-sm text-stone-700 leading-loose">
-                就寝前に特に人気のコースです。頭・首・肩のセットで、仕事や思考で張り詰めた頭まわりの緊張をほぐします。施術後に「頭が軽くなってリラックスできた」という声を多くいただいています。
-              </p>
-            </div>
-            <div className="bg-sand-100 border border-sand-200 p-6">
-              <p className="font-medium text-stone-800 mb-2 tracking-wide">もみほぐし 60分前後</p>
-              <p className="text-sm text-stone-700 leading-loose">
-                全身をほぐしてリラックスしたい方に。60分は仕事帰りにちょうどよいボリューム感で、全身のケアができます。体全体の疲れをリセットしてから眠りたい方におすすめです。
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="py-16 bg-sand-100">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Night Routine" ja="就寝前ルーティンの作り方" lead="体のケアを習慣にするヒント" />
-          <div className="mt-8 space-y-5 text-sm text-stone-700 leading-loose">
-            <p>
-              週に1〜2回のご利用で、「体が軽く感じやすい日が増えた」というお客様の声もいただいています。ぜひご自身の体の変化を体験してみてください。
-            </p>
-            <p>
-              就寝前のルーティンに組み込む方法として、「仕事の帰りに寄る」「週1回の締めくくりに」というパターンが人気です。ホットペッパービューティーから事前予約をしておくと、その日に「やっぱり行かなくていいかな」とならずに続けやすくなります。
-            </p>
-            <p>
-              施術後はそのまま帰宅して、ゆっくり入浴・就寝というルーティンを持っているリピーターのお客様も多くいらっしゃいます。夜のもみほぐしを「1日の締めくくり」として定期利用されている方にもおすすめです。
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="py-16 bg-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="FAQ" ja="よくある質問" />
-          <div className="mt-8 space-y-4">
-            {faqSchema.mainEntity.map((item, i) => (
-              <div key={i} className="border border-sand-200 bg-sand-100 p-6">
-                <p className="text-sm font-medium text-stone-800 mb-3 tracking-wide">
-                  <span className="font-en text-brown-400 mr-2">Q.</span>{item.name}
-                </p>
-                <p className="text-sm text-stone-700 leading-loose pl-5">{item.acceptedAnswer.text}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="py-12 bg-sand-100">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <p className="text-xs tracking-widest text-greige-400 mb-4 uppercase">Related</p>
-          <div className="flex flex-wrap gap-3 text-xs">
-            {[
-              { label: '夜遅くでも使える', href: '/scene/night' },
-              { label: '君津でマッサージをお探しの方', href: '/area/kimitsu' },
-              { label: 'メニュー・料金', href: '/menu' },
-              { label: 'よくある質問', href: '/faq' },
-            ].map((l) => (
-              <Link key={l.href} href={l.href} className="border border-sand-300 px-3 py-1.5 text-stone-700 hover:border-brown-300 hover:text-brown-500 transition-colors">{l.label}</Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="py-20 lg:py-28 bg-brown-600 text-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8 text-center">
-          <p className="font-en text-xs tracking-widest text-sand-300 uppercase mb-4">Reservation</p>
-          <h2 className="text-2xl lg:text-3xl font-light tracking-wide mb-6">ご予約はこちらから</h2>
-          <p className="text-sm text-sand-300 leading-loose mb-10">
-            夜0時まで営業・当日予約OK。<br />
-            ご来店をお待ちしています。
+          <SectionHeader
+            en="Late Evening"
+            ja="遅い時間に始めるなら"
+            lead={`閉店の${SHOP_INFO.closeTime}までに、予約の枠が収まる時刻が開始の目安です。最終受付は${SHOP_INFO.lastOrder}です。`}
+          />
+          <table className="mt-8 w-full text-sm border-t border-sand-200">
+            <caption className="sr-only">コースごとの予約の枠と、開始の時刻の目安</caption>
+            <thead>
+              <tr className="border-b border-sand-200 text-xs text-stone-600">
+                <th scope="col" className="py-3 pr-3 text-left font-normal">コース</th>
+                <th scope="col" className="py-3 pr-3 text-left font-normal whitespace-nowrap">予約の枠</th>
+                <th scope="col" className="py-3 text-left font-normal whitespace-nowrap">開始の目安</th>
+              </tr>
+            </thead>
+            <tbody>
+              {LATE_IDS.map((id) => {
+                const c = courseById(id)
+                return (
+                  <tr key={id} className="border-b border-sand-200 align-top">
+                    <th scope="row" className="py-3 pr-3 text-left font-medium text-stone-800">
+                      {c.name}
+                    </th>
+                    <td className="py-3 pr-3 text-stone-700 whitespace-nowrap">約{c.slotMinutes}分</td>
+                    <td className="py-3 text-stone-700 whitespace-nowrap">{hhmm(latestStart(c.slotMinutes))}まで</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+          <p className="mt-6 text-sm text-stone-700 leading-relaxed">
+            表は計算の目安です。実際に選べる時刻は、予約の画面でご確認ください。長めのコースの目安は、
+            <Link href="/scene/night" className={linkCls}>
+              「夜遅くに」のページ
+            </Link>
+            にまとめています。
           </p>
-          <div className="flex flex-wrap justify-center gap-4">
-            <ReserveButton href={HPB_URL} label="ホットペッパーで予約する" variant="light" size="lg" />
-            <ReserveButton href="/menu" label="メニューを見る" variant="outline" size="lg" />
+        </div>
+      </section>
+
+      {/* ===== 施術のあいだ ===== */}
+      <section className="py-16 lg:py-24 bg-sand-100">
+        <div className="max-w-6xl mx-auto px-5 lg:px-8 grid lg:grid-cols-[1.2fr_1fr] gap-10 lg:gap-14 items-start">
+          <div>
+            <SectionHeader en="Your Time" ja="施術のあいだは、自分のペースで" />
+            <div className="mt-8 space-y-4">
+              {DURING.map((d) => (
+                <div key={d.title} className="border border-sand-200 bg-cream-50 p-6">
+                  <h3 className="text-base font-medium text-stone-800 mb-2 tracking-wide">{d.title}</h3>
+                  <p className="text-sm text-stone-700 leading-loose">{d.body}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+          <figure className="lg:mt-16">
+            <div className="relative aspect-[3/2] overflow-hidden">
+              <Image
+                src="/LINE_ALBUM_もみほぐしMARISA_260615_4.jpg"
+                alt="あたたかい色の明かりの壁ぎわに、ドライフラワーと小さな飾り棚"
+                fill
+                className="object-cover"
+                sizes="(max-width: 1024px) 100vw, 40vw"
+              />
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      {/* ===== コース ===== */}
+      <section className="py-16 lg:py-24 bg-cream-50">
+        <div className="max-w-7xl mx-auto px-5 lg:px-8">
+          <SectionHeader
+            en="Courses"
+            ja="眠る前の時間に選びやすいコース"
+            lead="遅い時間でも始めやすい、予約の枠が短めのコースです。料金は税込です。"
+          />
+          <div className="mt-10">
+            <CourseCards ids={['head-30', 'body-45', 'headset-60']} cta="before-sleep-courses" />
+          </div>
+          <dl className="mt-12 max-w-3xl divide-y divide-sand-200 border-y border-sand-200">
+            <div className="py-4 sm:grid sm:grid-cols-[11rem_1fr] sm:gap-6">
+              <dt className="text-sm font-medium text-stone-800">頭のケアだけ</dt>
+              <dd className="mt-1 sm:mt-0 text-sm text-stone-700 leading-relaxed">
+                {head30.name}。もっと短くしたい日は、{head15.name}もあります。
+              </dd>
+            </div>
+            <div className="py-4 sm:grid sm:grid-cols-[11rem_1fr] sm:gap-6">
+              <dt className="text-sm font-medium text-stone-800">首・肩・背中・腰を</dt>
+              <dd className="mt-1 sm:mt-0 text-sm text-stone-700 leading-relaxed">
+                {b45.name}。予約の枠は約{b45.slotMinutes}分です。
+              </dd>
+            </div>
+            <div className="py-4 sm:grid sm:grid-cols-[11rem_1fr] sm:gap-6">
+              <dt className="text-sm font-medium text-stone-800">頭も、肩まわりも</dt>
+              <dd className="mt-1 sm:mt-0 text-sm text-stone-700 leading-relaxed">
+                {hs60.name}。{hs60.breakdown}です。
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      {/* ===== 帰り道と、帰ってから ===== */}
+      <section className="py-16 lg:py-24 bg-sand-100">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="Going Home" ja="帰り道と、帰ってから" />
+          <div className="mt-8 space-y-5 text-sm text-stone-700 leading-loose">
+            <p>
+              受けたあとは、急に立ち上がらず、ゆっくり体を起こしてください。ドリンクのサービスがあるので、ひと息ついてからお帰りください。
+            </p>
+            <p>
+              車でお帰りのときは、すぐに出発せず、少し休んでから運転してください。眠気があるときは、無理に運転しないでください。
+            </p>
+            <p>
+              帰ってからは、予定を詰めこまずに過ごすのがおすすめです。入浴やお酒のことは、
+              <Link href="/guide/after-care" className={linkCls}>
+                施術のあとの過ごし方
+              </Link>
+              にまとめています。
+            </p>
           </div>
         </div>
       </section>
+
+      {/* ===== FAQ ===== */}
+      <section className="py-16 lg:py-24 bg-cream-50">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="FAQ" ja="眠る前の来店についてのご質問" />
+          <div className="mt-8 space-y-4">
+            {FAQS.map((f) => (
+              <div key={f.q} className="border border-sand-200 bg-cream-50 p-6">
+                <h3 className="text-sm font-medium text-stone-800 mb-3 leading-snug tracking-wide">
+                  <span className="font-en text-brown-500 mr-2" aria-hidden="true">
+                    Q.
+                  </span>
+                  {f.q}
+                </h3>
+                <p className="text-sm text-stone-700 leading-loose">{f.a}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ===== あわせて読みたい ===== */}
+      <section className="py-16 lg:py-20 bg-sand-100">
+        <div className="max-w-5xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="Related" ja="あわせて読みたい" />
+          <ul className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {RELATED.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className="group block h-full border border-sand-200 bg-cream-50 p-5 hover:border-brown-300 transition-colors">
+                  <span className="block text-sm font-medium text-stone-800 tracking-wide group-hover:text-brown-500">{l.label}</span>
+                  <span className="mt-1.5 block text-xs text-stone-600 leading-relaxed">{l.desc}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <BookingPanel cta="before-sleep-bottom" />
     </>
   )
 }

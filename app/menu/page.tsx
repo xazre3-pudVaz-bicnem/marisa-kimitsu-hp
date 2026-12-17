@@ -2,270 +2,315 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import SectionHeader from '@/components/ui/SectionHeader'
-import ReserveButton from '@/components/ui/ReserveButton'
-import { HPB_URL, BMERIT_URL } from '@/lib/constants'
+import CourseCards from '@/components/sections/CourseCards'
+import CourseFinder, { type FinderCourse } from '@/components/sections/CourseFinder'
+import BookingPanel from '@/components/sections/BookingPanel'
+import JsonLd from '@/components/seo/JsonLd'
+import { faqSchema } from '@/lib/schema'
+import { ACUPUNCTURE_SCHEDULE, BMERIT_URL, HPB_COUPON_URL, SHOP_INFO } from '@/lib/constants'
+import {
+  COURSES,
+  CATEGORY_LABELS,
+  MENU_VERIFIED_AT,
+  NOMINATION_FEE,
+  coursesBy,
+  courseById,
+  yen,
+  SIGNATURE_COURSE_ID,
+  type CourseCategory,
+} from '@/data/menu'
+
+const signature = courseById(SIGNATURE_COURSE_ID)
+const minOf = (cat: CourseCategory) => Math.min(...coursesBy(cat).map((c) => c.price))
 
 export const metadata: Metadata = {
-  title: '君津のもみほぐしメニュー・料金｜MARISA 君津店',
-  description:
-    '千葉県君津市のリラクゼーションサロン「MARISA」のメニュー・料金一覧。もみほぐし・ヘッドセット・足つぼセット・鍼灸・美容鍼をご用意。45分¥3,900〜。当日予約OK・夜0時まで営業。',
+  title: 'メニュー・料金｜もみほぐし・ドライヘッドスパ・足つぼ｜MARISA 君津店',
+  description: `もみほぐし45分${yen(courseById('body-45').price)}、60分＋10分サービスの計70分${yen(signature.price)}、ヘッドセット${yen(minOf('headset'))}〜、足つぼセット${yen(minOf('footset'))}〜。料金はすべて税込。時間と予算からコースを選べます。君津市杢師・夜0時まで営業。`,
+  keywords: ['君津 もみほぐし 料金', '君津 もみほぐし メニュー', '君津 ドライヘッドスパ 料金', '君津 足つぼ 料金', 'もみほぐし 何分', '君津 美顔鍼 料金'],
+  openGraph: {
+    siteName: SHOP_INFO.name,
+    title: 'メニュー・料金｜MARISA 君津店',
+    description: `もみほぐし 計70分${yen(signature.price)}ほか。料金はすべて税込。時間と予算からコースを選べます。`,
+    url: '/menu',
+    images: [{ url: '/og-image.jpg', width: 1200, height: 630 }],
+    locale: 'ja_JP',
+    type: 'website',
+  },
+  twitter: { card: 'summary_large_image' },
   alternates: { canonical: '/menu' },
 }
 
-const menus = [
+const verifiedLabel = (() => {
+  const [y, m, d] = MENU_VERIFIED_AT.split('-').map(Number)
+  return `${y}年${m}月${d}日`
+})()
+
+// 絞り込みに渡すコース（鍼灸・美容鍼・耳つぼ・オプションは別の欄）
+const FOCUS_OF: Partial<Record<CourseCategory, FinderCourse['focus']>> = {
+  body: 'body',
+  headset: 'head-set',
+  footset: 'foot-set',
+  head: 'head-only',
+  foot: 'foot-only',
+}
+const finderCourses: FinderCourse[] = COURSES.filter((c) => FOCUS_OF[c.category]).map((c) => ({
+  id: c.id,
+  name: c.name,
+  minutes: c.minutes,
+  slotMinutes: c.slotMinutes,
+  price: c.price,
+  focus: FOCUS_OF[c.category]!,
+  breakdown: c.breakdown,
+  href: c.href,
+  badge: c.badge,
+  perk: c.perk,
+}))
+
+const SECTIONS: { cat: CourseCategory; en: string; href: string; lead: string }[] = [
   {
-    category: 'もみほぐし',
-    href: '/menu/body-care',
+    cat: 'body',
     en: 'Body Care',
-    desc: '首・肩・背中・腰・脚など、全身の疲れとコリを丁寧にほぐします。毎日の疲れが溜まりやすい部位を中心にケアし、体を芯から楽にします。',
-    recommend: 'デスクワークの肩こり・腰のつらさ・全身疲労の方に',
-    courses: [
-      { name: 'もみほぐし 45分', price: '¥3,900', desc: '首・肩・背中・腰を中心にケア。短時間でしっかりほぐしたい方に。' },
-      { name: 'もみほぐし 60分（70分計）', price: '¥4,500', desc: 'ほぐし60分＋お好きな部位10分サービス付き。定番の人気コース。', badge: '人気' },
-      { name: 'もみほぐし 90分（100分計）', price: '¥6,400', desc: 'ほぐし90分＋お好きな部位10分サービス付き。深部までじっくりケア。' },
-      { name: 'もみほぐし 120分', price: '¥8,400', desc: '全身をたっぷり時間をかけてケアできるプレミアムコース。' },
-    ],
+    href: '/menu/body-care',
+    lead: '首・肩・背中・腰・脚まで、手でほぐすコースです。60分と90分のコースは、お好きな部位に10分のサービスが付きます。',
   },
   {
-    category: 'ヘッドセット',
-    href: '/menu/set',
+    cat: 'headset',
     en: 'Head Set',
-    desc: 'もみほぐしとヘッドケアを組み合わせたセットコース。体のコリをほぐしながら、頭・頭皮・眼精疲労もまとめてケアできます。',
-    recommend: 'PC・スマートフォン疲れ・頭の重さ・眼精疲労の方に',
-    courses: [
-      { name: 'ヘッドセット 60分', price: '¥5,400', desc: 'もみほぐし45分＋ヘッド15分。頭・首・肩をまとめてケア。', badge: 'おすすめ' },
-      { name: 'ヘッドセット 90分', price: '¥6,700', desc: 'もみほぐし75分＋ヘッド15分。ゆったりと全身と頭を両方満喫。' },
-      { name: 'ヘッドセット 120分', price: '¥8,700', desc: 'もみほぐし105分＋ヘッド15分。休日の特別なご褒美に。' },
-    ],
-  },
-  {
-    category: '足つぼセット',
     href: '/menu/set',
+    lead: 'もみほぐしのあとに、髪を濡らさない頭のケア（ドライヘッドスパ）を15分。',
+  },
+  {
+    cat: 'footset',
     en: 'Foot Set',
-    desc: 'もみほぐしと足つぼ・リフレクソロジーを組み合わせたセットコース。足裏の反射区を刺激し、全身の疲れをまとめてケアします。',
-    recommend: '立ち仕事の足の疲れ・むくみ・冷え性の方に',
-    courses: [
-      { name: '足つぼセット 60分', price: '¥5,500', desc: 'もみほぐし30分＋足つぼ30分。むくみ・冷え・だるさをまとめてケア。', badge: 'おすすめ' },
-      { name: '足つぼセット 90分', price: '¥6,900', desc: 'もみほぐし60分＋足つぼ30分。全身と足元を余裕をもってケア。' },
-      { name: '足つぼセット 120分', price: '¥8,900', desc: 'もみほぐし90分＋足つぼ30分。全身とフットをじっくり堪能。' },
-    ],
+    href: '/menu/set',
+    lead: 'もみほぐしに、足裏・ふくらはぎのケアを30分。',
   },
   {
-    category: 'ヘッドケア単体',
-    href: '/menu/head',
+    cat: 'head',
     en: 'Head Care',
-    desc: '頭皮・側頭部・眼周りを中心にケアするヘッドケア単体メニュー。頭の重さ・目の疲れ・集中力の低下が気になる方に。',
-    recommend: '頭がすっきりしない・目が重い・集中できない方に',
-    courses: [
-      { name: 'ヘッドケア 15分', price: '¥2,000', desc: '短時間で頭皮・側頭部を集中ケア。気軽なリフレッシュに。' },
-      { name: 'ヘッドケア 30分', price: '¥3,000', desc: '頭皮・側頭部・眼周りを丁寧にケア。仕事帰りの定番コース。', badge: 'おすすめ' },
-    ],
+    href: '/menu/head',
+    lead: '頭のケアだけを受けたいときに。髪を濡らさないので、そのままお帰りいただけます。',
   },
   {
-    category: '足つぼ単体',
-    href: '/menu/foot',
+    cat: 'foot',
     en: 'Foot Reflexology',
-    desc: '足裏の反射区を丁寧に刺激するリフレクソロジー単体コース。足のだるさ・むくみ・冷え性が気になる方に。',
-    recommend: '立ち仕事の方・足のむくみ・冷え性の方に',
-    courses: [
-      { name: '足つぼコース 30分', price: '¥3,800', desc: '足裏の反射区を集中ケア。気軽なリフレッシュに。' },
-      { name: '足つぼコース 60分', price: '¥5,500', desc: '足裏・ふくらはぎをゆったりとした時間でケア。', badge: 'おすすめ' },
-    ],
+    href: '/menu/foot',
+    lead: '足裏を中心にほぐすコース。60分はふくらはぎまで時間をかけます。',
+  },
+]
+
+const PRICE_FAQ = [
+  {
+    q: '「60分＋10分サービス（計70分）」とは何ですか？',
+    a: `もみほぐし60分に、お好きな部位を10分足したコースです（${yen(signature.price)}・税込）。公式WEB予約の「ご予約特典」のコースで、ホットペッパービューティーでは対象のクーポンからご予約いただけます。90分のコースにも同じ10分が付きます（計100分）。`,
+  },
+  {
+    q: '公式WEB予約とホットペッパービューティーで料金は違いますか？',
+    a: 'このページの料金は、公式WEB予約の料金です。ホットペッパービューティーには、新規の方向け・2回目以降の方向けなど、条件の違うクーポンがあります。料金と条件は、それぞれの予約の画面でご確認ください。',
+  },
+  {
+    q: '予約の画面の時間が、コースの時間より長いのはなぜですか？',
+    a: '予約の枠は、お着替えやご希望をうかがう時間を含めた目安です。たとえば計70分のコースは、約90分の枠で予約します。',
+  },
+  {
+    q: '指名料はかかりますか？',
+    a: `スタッフを指名する場合は、指名料${yen(NOMINATION_FEE)}がかかります。指名しない場合はかかりません。`,
+  },
+  {
+    q: '支払い方法は？',
+    a: `${SHOP_INFO.payment.join('・')}がご利用いただけます。`,
   },
 ]
 
 export default function MenuPage() {
+  const acu = coursesBy('acupuncture')
+  const beauty = courseById('beauty')
   return (
     <>
+      <JsonLd data={faqSchema(PRICE_FAQ)} />
+
       {/* ===== Page Header ===== */}
-      <div className="bg-sand-100 pt-28 pb-12 lg:pt-36 lg:pb-16">
+      <div className="bg-sand-100 pt-24 pb-12 lg:pt-32 lg:pb-16">
         <div className="max-w-7xl mx-auto px-5 lg:px-8">
           <Breadcrumb items={[{ label: 'メニュー・料金' }]} />
-          <div className="mt-4">
-            <p className="font-en text-xs tracking-widest uppercase text-brown-400 mb-3">Menu & Price</p>
-            <h1 className="text-3xl lg:text-4xl font-light tracking-wide text-stone-800">
-              メニュー・料金
-            </h1>
-            <p className="mt-4 text-stone-700 text-sm leading-loose max-w-2xl">
-              もみほぐし・ヘッドセット・足つぼセット・鍼灸・美容鍼など、お体の状態やお悩みに合わせて選べるコースをご用意しています。初めての方にも丁寧にご案内しますので、お気軽にご相談ください。
-            </p>
+          <div className="mt-4 grid lg:grid-cols-[1.3fr_1fr] gap-8 items-end">
+            <div>
+              <p className="font-en text-xs tracking-widest uppercase text-brown-600 mb-3">Menu &amp; Price</p>
+              <h1 className="text-3xl lg:text-4xl font-light tracking-wide text-stone-800">メニュー・料金</h1>
+              <p className="mt-4 text-stone-700 text-sm leading-loose max-w-2xl">
+                もみほぐし・ヘッドケア（ドライヘッドスパ）・足つぼと、その組み合わせのコースです。
+                料金はすべて税込。時間とご予算から選べます。鍼灸・美容鍼は国家資格を持つスタッフが担当します。
+              </p>
+            </div>
+            <div data-course={signature.id} className="bg-cream-50 border border-brown-300 p-5" data-cta="menu-signature">
+              <p className="text-xs tracking-widest text-brown-600">はじめての方にも選びやすいコース</p>
+              <p className="mt-1 text-base font-medium text-stone-800">{signature.name}</p>
+              <p className="mt-1 flex items-baseline gap-2">
+                <span className="font-en text-3xl text-brown-600">{yen(signature.price)}</span>
+                <span className="text-xs text-stone-600">税込・ご予約の枠 約{signature.slotMinutes}分</span>
+              </p>
+              <p className="mt-2 text-xs text-stone-600 leading-relaxed">{signature.condition}</p>
+              <a
+                href={BMERIT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 inline-flex items-center justify-center bg-brown-500 text-cream-50 text-xs tracking-widest px-5 py-2.5 hover:bg-brown-600"
+              >
+                空き状況を見る・予約する
+              </a>
+            </div>
           </div>
         </div>
       </div>
 
       {/* ===== Category Links ===== */}
-      <section className="py-10 bg-cream-50 border-b border-sand-200">
-        <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <p className="text-xs tracking-widest text-greige-400 uppercase mb-5">Explore Menus</p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            {[
-              { label: 'もみほぐし', href: '/menu/body-care', sub: 'Body Care' },
-              { label: 'ヘッドケア', href: '/menu/head', sub: 'Head Care' },
-              { label: '足つぼ・リフレ', href: '/menu/foot', sub: 'Foot Reflexology' },
-              { label: 'セットコース', href: '/menu/set', sub: 'Set Course' },
-              { label: '鍼灸メニュー', href: '/menu/acupuncture', sub: 'Acupuncture' },
-              { label: '美容鍼', href: '/menu/beauty-acupuncture', sub: 'Beauty Acupuncture' },
-            ].map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="border border-sand-200 bg-cream-50 p-4 hover:border-brown-300 transition-colors"
-              >
-                <p className="font-en text-[10px] tracking-widest text-brown-400 mb-1">{item.sub}</p>
-                <p className="text-sm font-medium text-stone-800 tracking-wide">{item.label}</p>
-              </Link>
-            ))}
-          </div>
+      <nav aria-label="メニューの種類" className="py-8 bg-cream-50 border-b border-sand-200">
+        <div className="max-w-7xl mx-auto px-5 lg:px-8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {[
+            { label: 'もみほぐし', href: '/menu/body-care', sub: 'Body Care' },
+            { label: 'ヘッドケア', href: '/menu/head', sub: 'Dry Head Spa' },
+            { label: '足つぼ・リフレ', href: '/menu/foot', sub: 'Foot Reflexology' },
+            { label: 'セットコース', href: '/menu/set', sub: 'Set Course' },
+            { label: '鍼灸メニュー', href: '/menu/acupuncture', sub: 'Acupuncture' },
+            { label: '美容鍼', href: '/menu/beauty-acupuncture', sub: 'Beauty Acupuncture' },
+          ].map((item) => (
+            <Link key={item.href} href={item.href} className="border border-sand-200 bg-cream-50 p-4 hover:border-brown-300 transition-colors">
+              <p className="font-en text-[11px] tracking-widest text-brown-500 mb-1">{item.sub}</p>
+              <p className="text-sm font-medium text-stone-800 tracking-wide">{item.label}</p>
+            </Link>
+          ))}
+        </div>
+      </nav>
+
+      {/* ===== Finder ===== */}
+      <section id="finder" className="py-16 lg:py-20 bg-cream-100 scroll-mt-20" aria-labelledby="finder-title">
+        <div className="max-w-5xl mx-auto px-5 lg:px-8">
+          <p className="font-en text-xs tracking-widest uppercase text-brown-600 mb-2">Course Finder</p>
+          <h2 id="finder-title" className="text-2xl lg:text-3xl font-light tracking-wide text-stone-800 mb-3">
+            時間とご予算から選ぶ
+          </h2>
+          <p className="text-sm text-stone-700 leading-relaxed mb-8 max-w-2xl">
+            空いている時間と、ほぐしたいところ、ご予算を選ぶと、合うコースが料金の安い順に並びます。
+            迷ったら計70分のコースから。強さや部位は、当日に遠慮なくお伝えください。
+          </p>
+          <CourseFinder courses={finderCourses} />
         </div>
       </section>
 
-      {/* ===== Menu Cards ===== */}
+      {/* ===== Menu by category ===== */}
       <section className="py-16 lg:py-24 bg-cream-50">
         <div className="max-w-7xl mx-auto px-5 lg:px-8 space-y-20">
-          {menus.map((menu) => (
-            <div key={menu.category}>
+          {SECTIONS.map((s) => (
+            <div key={s.cat} id={s.cat}>
               <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
                 <div>
-                  <p className="font-en text-xs tracking-widest uppercase text-brown-400 mb-1">{menu.en}</p>
-                  <h2 className="text-2xl font-light tracking-wide text-stone-800">{menu.category}</h2>
-                  <p className="mt-2 text-sm text-stone-700 leading-loose max-w-xl">{menu.desc}</p>
-                  <p className="mt-2 text-xs text-brown-400 tracking-wide">{menu.recommend}</p>
+                  <p className="font-en text-xs tracking-widest uppercase text-brown-600 mb-1">{s.en}</p>
+                  <h2 className="text-2xl font-light tracking-wide text-stone-800">{CATEGORY_LABELS[s.cat]}</h2>
+                  <p className="mt-2 text-sm text-stone-700 leading-loose max-w-xl">{s.lead}</p>
                 </div>
-                <Link
-                  href={menu.href}
-                  className="text-xs tracking-widest text-brown-400 border-b border-brown-300 pb-px hover:text-brown-500 shrink-0"
-                >
-                  このメニューの詳細を見る →
+                <Link href={s.href} className="text-xs tracking-widest text-brown-600 border-b border-brown-300 pb-px hover:text-brown-500 shrink-0">
+                  {CATEGORY_LABELS[s.cat].replace(/（.*）/, '')}の詳しい案内 →
                 </Link>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                {menu.courses.map((course) => (
-                  <div key={course.name} className="border border-sand-200 p-6 bg-cream-50 relative hover:border-sand-300 transition-colors">
-                    {'badge' in course && course.badge && (
-                      <span className="absolute top-4 right-4 text-[10px] tracking-widest bg-brown-400 text-cream-50 px-2.5 py-1">
-                        {course.badge}
-                      </span>
-                    )}
-                    <h3 className="text-base font-medium text-stone-800 mb-1 tracking-wide">{course.name}</h3>
-                    <p className="font-en text-xl text-brown-400 mb-4 font-light">{course.price}</p>
-                    <p className="text-sm text-stone-700 leading-relaxed mb-5">{course.desc}</p>
-                    <ReserveButton href={BMERIT_URL} label="このコースで予約" size="sm" variant="outline" />
-                  </div>
-                ))}
-              </div>
+              <CourseCards ids={coursesBy(s.cat).map((c) => c.id)} cta={`menu-${s.cat}`} showDetailLink={false} />
             </div>
           ))}
         </div>
       </section>
 
-      {/* ===== Acupuncture Section ===== */}
-      <section className="py-16 lg:py-24 bg-sand-100">
+      {/* ===== Acupuncture ===== */}
+      <section className="py-16 lg:py-24 bg-sand-100" id="acupuncture">
         <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <div className="mb-8">
-            <p className="font-en text-xs tracking-widest uppercase text-brown-400 mb-2">Acupuncture</p>
-            <h2 className="text-2xl font-light text-stone-800 tracking-wide">鍼灸・美容鍼</h2>
-            <p className="mt-2 text-sm text-stone-700 leading-loose max-w-2xl">
-              鍼灸師「なお」による鍼灸メニューと美容鍼をご用意しています。もみほぐしと組み合わせたセットメニューもございます。国家資格を持つ鍼灸師が施術します。
-            </p>
-          </div>
-          <div className="mb-6 border-l-2 border-brown-400 pl-5 py-3 bg-cream-50">
-            <p className="text-xs font-medium text-stone-800 tracking-wide mb-1">公式予約限定のメニューです</p>
-            <p className="text-xs text-stone-700 leading-loose">
-              鍼灸・美容鍼はホットペッパービューティーには掲載しておりません。公式WEB予約またはLINEよりご予約ください。<br />
-              対応時間：金曜 10:00〜22:00 ／ 土曜 10:00〜14:00（その他曜日は要相談）
-            </p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            <Link
-              href="/menu/acupuncture"
-              className="group bg-cream-50 border border-sand-200 p-8 hover:border-brown-300 transition-colors"
-            >
-              <div className="flex items-start justify-between mb-3">
-                <p className="font-en text-[10px] tracking-widest text-brown-400">Acupuncture</p>
-                <div className="flex gap-1.5 flex-wrap justify-end">
-                  <span className="text-[9px] tracking-widest border border-brown-300 text-brown-400 px-2 py-0.5">公式予約限定</span>
-                  <span className="text-[9px] tracking-widest border border-sand-200 text-greige-400 px-2 py-0.5">金・土中心</span>
-                </div>
-              </div>
-              <h3 className="text-lg font-light text-stone-800 tracking-wide mb-3">鍼灸メニュー</h3>
-              <p className="text-sm text-stone-700 leading-loose mb-4">
-                もみほぐし＋鍼のセットコース（¥4,500〜）や鍼1部位オプション（¥1,500）をご用意。首・肩・腰など気になる部位へ、鍼のアプローチをプラスできます。
-              </p>
-              <p className="text-xs tracking-widest text-brown-400 group-hover:text-brown-500">
-                詳しく見る →
-              </p>
-            </Link>
-            <Link
-              href="/menu/beauty-acupuncture"
-              className="group bg-cream-50 border border-sand-200 p-8 hover:border-brown-300 transition-colors"
-            >
-              <div className="flex items-start justify-between mb-3">
-                <p className="font-en text-[10px] tracking-widest text-brown-400">Beauty Acupuncture</p>
-                <div className="flex gap-1.5 flex-wrap justify-end">
-                  <span className="text-[9px] tracking-widest border border-brown-300 text-brown-400 px-2 py-0.5">公式予約限定</span>
-                  <span className="text-[9px] tracking-widest border border-sand-200 text-greige-400 px-2 py-0.5">金・土中心</span>
-                </div>
-              </div>
-              <h3 className="text-lg font-light text-stone-800 tracking-wide mb-3">美容鍼（美顔鍼）</h3>
-              <p className="text-sm text-stone-700 leading-loose mb-4">
-                美顔鍼¥3,500。お顔まわりに細い鍼を使った美容目的のケアです。君津で美容鍼・美顔鍼をお探しの方はぜひご相談ください。
-              </p>
-              <p className="text-xs tracking-widest text-brown-400 group-hover:text-brown-500">
-                詳しく見る →
-              </p>
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* ===== Useful Info ===== */}
-      <section className="py-16 bg-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Info" ja="ご来店の前に" />
-          <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-6 text-sm text-stone-700 leading-loose">
-            <div className="border-l-2 border-sand-200 pl-4">
-              <p className="font-medium text-stone-800 mb-1">営業時間</p>
-              <p>10:00〜24:00（最終受付 23:00）<br />年中無休</p>
-            </div>
-            <div className="border-l-2 border-sand-200 pl-4">
-              <p className="font-medium text-stone-800 mb-1">ご予約</p>
-              <p>WEB予約・当日予約OK<br />お電話でもご相談いただけます</p>
-            </div>
-            <div className="border-l-2 border-sand-200 pl-4">
-              <p className="font-medium text-stone-800 mb-1">お支払い</p>
-              <p>現金・クレジットカード</p>
-            </div>
-            <div className="border-l-2 border-sand-200 pl-4">
-              <p className="font-medium text-stone-800 mb-1">駐車場</p>
-              <p>無料駐車場完備</p>
-            </div>
-          </div>
-          <div className="mt-8">
-            <Link
-              href="/first"
-              className="text-xs tracking-widest text-brown-400 border-b border-brown-300 pb-px hover:text-brown-500"
-            >
-              初めての方へ（ご来店の流れ） →
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* ===== CTA ===== */}
-      <section className="py-20 lg:py-28 bg-brown-600 text-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8 text-center">
-          <p className="font-en text-xs tracking-widest text-sand-300 uppercase mb-4">Reservation</p>
-          <h2 className="text-2xl lg:text-3xl font-light tracking-wide mb-6">ご予約はこちらから</h2>
-          <p className="text-sm text-sand-300 leading-loose mb-10">
-            夜0時まで営業中・当日予約OK。<br />
-            君津でもみほぐし・鍼灸をお探しの方は、ぜひMARISAへ。
+          <p className="font-en text-xs tracking-widest uppercase text-brown-600 mb-2">Acupuncture</p>
+          <h2 className="text-2xl font-light text-stone-800 tracking-wide">鍼灸・美容鍼</h2>
+          <p className="mt-3 text-sm text-stone-700 leading-loose max-w-2xl">
+            国家資格（はり師・きゅう師）を持つスタッフ「なお」が担当します。ご予約は公式WEB予約・お電話のみです（ホットペッパービューティーでは受け付けていません）。
           </p>
-          <div className="flex flex-wrap justify-center gap-4">
-            <ReserveButton href={BMERIT_URL} label="WEB予約（公式）" variant="light" size="lg" />
-            <ReserveButton href={HPB_URL} label="ホットペッパーで予約" variant="outline" size="lg" />
+          <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-stone-700">
+            {ACUPUNCTURE_SCHEDULE.map((s) => (
+              <li key={s.day}>
+                {s.day}：{s.time}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+            <Link href="/menu/acupuncture" className="group bg-cream-50 border border-sand-200 p-7 hover:border-brown-300 transition-colors">
+              <p className="font-en text-[11px] tracking-widest text-brown-500">Acupuncture</p>
+              <h3 className="mt-1 text-lg font-light text-stone-800 tracking-wide">鍼灸メニュー</h3>
+              <ul className="mt-4 space-y-1.5 text-sm text-stone-700">
+                {acu.map((c) => (
+                  <li key={c.id} className="flex justify-between gap-4">
+                    <span>{c.name}</span>
+                    <span className="font-en text-base text-brown-600">{yen(c.price)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-5 text-xs tracking-widest text-brown-600 group-hover:text-brown-500">流れ・注意点を見る →</p>
+            </Link>
+            <Link href="/menu/beauty-acupuncture" className="group bg-cream-50 border border-sand-200 p-7 hover:border-brown-300 transition-colors">
+              <p className="font-en text-[11px] tracking-widest text-brown-500">Beauty Acupuncture</p>
+              <h3 className="mt-1 text-lg font-light text-stone-800 tracking-wide">美容鍼（美顔鍼）</h3>
+              <ul className="mt-4 space-y-1.5 text-sm text-stone-700">
+                <li className="flex justify-between gap-4">
+                  <span>{beauty.name}</span>
+                  <span className="font-en text-base text-brown-600">{yen(beauty.price)}</span>
+                </li>
+              </ul>
+              <p className="mt-3 text-xs text-stone-600 leading-relaxed">お顔まわりに細い鍼を用いる、美容を目的としたメニューです。</p>
+              <p className="mt-5 text-xs tracking-widest text-brown-600 group-hover:text-brown-500">流れ・注意点を見る →</p>
+            </Link>
           </div>
         </div>
       </section>
+
+      {/* ===== Price notes ===== */}
+      <section className="py-16 lg:py-20 bg-cream-50" aria-labelledby="price-notes">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="Price Notes" ja="料金について" />
+          <ul className="mt-8 space-y-3 text-sm text-stone-700 leading-relaxed list-disc pl-5">
+            <li>料金はすべて税込です（{verifiedLabel}に公式WEB予約の掲載で確かめた料金）。</li>
+            <li>
+              「60分＋10分サービス（計70分）」「90分＋10分サービス（計100分）」は、公式WEB予約の「ご予約特典」のコースです。
+              ホットペッパービューティーでは、
+              <a href={HPB_COUPON_URL} target="_blank" rel="noopener noreferrer" className="text-brown-600 underline underline-offset-2">
+                クーポンのページ
+              </a>
+              の対象のクーポンからご予約ください（条件はクーポンごとに異なります）。
+            </li>
+            <li>スタッフを指名する場合は、指名料{yen(NOMINATION_FEE)}がかかります。</li>
+            <li>予約の枠の時間は、お着替えやご希望をうかがう時間を含めた目安です。</li>
+            <li>お支払い：{SHOP_INFO.payment.join('・')}</li>
+          </ul>
+        </div>
+      </section>
+
+      {/* ===== FAQ ===== */}
+      <section className="py-16 lg:py-20 bg-cream-100" aria-labelledby="menu-faq">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="FAQ" ja="料金・コースのよくある質問" />
+          <dl className="mt-8 divide-y divide-sand-200 border-y border-sand-200">
+            {PRICE_FAQ.map((f) => (
+              <div key={f.q} className="py-5">
+                <dt className="font-medium text-stone-800">{f.q}</dt>
+                <dd className="mt-2 text-sm text-stone-700 leading-relaxed">{f.a}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <Link href="/guide/course-selection" className="text-brown-600 border-b border-brown-300 pb-px">
+              コースの選び方
+            </Link>
+            <Link href="/first" className="text-brown-600 border-b border-brown-300 pb-px">
+              初めての方へ
+            </Link>
+            <Link href="/faq" className="text-brown-600 border-b border-brown-300 pb-px">
+              よくある質問
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <BookingPanel cta="menu-bottom" />
     </>
   )
 }

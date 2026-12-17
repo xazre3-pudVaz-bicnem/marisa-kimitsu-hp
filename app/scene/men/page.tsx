@@ -1,17 +1,37 @@
 ﻿import type { Metadata } from 'next'
 import Link from 'next/link'
+import Image from 'next/image'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import SectionHeader from '@/components/ui/SectionHeader'
 import ReserveButton from '@/components/ui/ReserveButton'
-import { HPB_URL, BMERIT_URL } from '@/lib/constants'
+import CourseCards from '@/components/sections/CourseCards'
+import ReviewSummary from '@/components/sections/ReviewSummary'
+import BookingPanel from '@/components/sections/BookingPanel'
+import JsonLd from '@/components/seo/JsonLd'
+import { faqSchema } from '@/lib/schema'
+import { PHONE, PHONE_TEL, SHOP_INFO } from '@/lib/constants'
+import { courseById } from '@/data/menu'
+
+/*
+ * 男性の方：ホットペッパービューティーの掲載「メンズにもオススメ」「女性スタッフ在籍」。男性スタッフがいるとは書かない。
+ * 作った口コミ・「男性のお客様の声」は載せない（口コミは ReviewSummary の件数・平均だけ）
+ */
+
+const b70 = courseById('body-70')
+const b100 = courseById('body-100')
+const hs60 = courseById('headset-60')
+const fs60 = courseById('footset-60')
 
 export const metadata: Metadata = {
-  title: '男性も通えるもみほぐし・マッサージ｜MARISA 君津店',
-  description: '君津の男性向けもみほぐしならMARISA。肩こり・腰のつらさ・スポーツ後のケアに対応。男性大歓迎・気軽に入れる雰囲気。夜0時まで営業・当日予約OK・無料駐車場完備。',
-  keywords: ['君津 男性 マッサージ', '君津 男性 もみほぐし', '男性 マッサージ 君津', '男性歓迎 もみほぐし 君津'],
+  title: '男性の方・メンズのもみほぐし｜MARISA 君津店',
+  description: `男性の方もご利用いただけます。着替えはお店に用意があり、強さの好みは受付のときも施術の途中でも伝えられます。営業${SHOP_INFO.hours}・無料駐車場あり。コースの選び方も。`,
+  keywords: ['君津 もみほぐし 男性', '君津 メンズ もみほぐし', '君津 リラクゼーション 男性', '君津 ヘッドスパ メンズ'],
   openGraph: {
-    title: '男性も通えるもみほぐし・マッサージ｜MARISA 君津店',
-    description: '君津の男性向けもみほぐしならMARISA。肩こり・腰のつらさ・スポーツ後のケアに。夜0時まで営業。',
+    title: '男性の方・メンズのもみほぐし｜MARISA 君津店',
+    description: '男性の方もご利用いただけます。服装・強さの伝え方・コースの選び方。',
+    url: '/scene/men',
+    siteName: SHOP_INFO.name,
+    images: [{ url: '/og-image.jpg', width: 1200, height: 630 }],
     locale: 'ja_JP',
     type: 'website',
   },
@@ -19,199 +39,219 @@ export const metadata: Metadata = {
   alternates: { canonical: '/scene/men' },
 }
 
-const faqSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: [
-    {
-      '@type': 'Question',
-      name: '男性でも利用できますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'はい、男性のお客様も多くご来店いただいています。リラクゼーションサロンは女性のイメージが強いかもしれませんが、MARISAでは男女問わず気軽にご利用いただける環境を整えております。初めての方もお気軽にお越しください。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '男性に特に向いているメニューは何ですか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: '肩こりや腰のつらさには60〜90分のもみほぐしが人気です。デスクワークで頭や目が疲れている方にはヘッドセット、足の疲れやむくみにお悩みの方には足つぼセットがおすすめです。スポーツ後のケアとしても全身もみほぐしが多くご利用いただいています。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: 'スーツで来ても大丈夫ですか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'はい、施術着をご用意しておりますので、スーツや仕事着のままお越しいただいても大丈夫です。仕事帰りにそのままお立ち寄りいただけます。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '男性のおすすめコースは何ですか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: '初めての方には60分もみほぐしが人気です。体全体をほぐせてコストパフォーマンスが高く、試しやすいコースです。肩・腰のつらさが強い方は90分コースでじっくりほぐすと、より体の変化を感じやすくなります。鍼灸は公式サイトからのみご予約いただけます。',
-      },
-    },
-  ],
-}
+const FACTS = ['男性の方も', '女性スタッフ在籍', '着替えあり', `最終受付 ${SHOP_INFO.lastOrder}`, '無料駐車場']
+
+const POINTS = [
+  {
+    title: '服装',
+    body: '施術用の着替えは、お店に用意しています。スーツや作業着のままお越しください。予約の枠には、着替えの時間も入っています。',
+  },
+  {
+    title: '強さ',
+    body: '強め・弱めの好みは、受付のときにお伝えください。施術の途中でも変えられます。痛みが強いときは、我慢せずに声をかけてください。',
+  },
+  {
+    title: 'スタッフ',
+    body: '女性スタッフが在籍しています。男性の方も、ほかの方と同じメニュー・同じ料金で受けられます。',
+  },
+  {
+    title: '時間と車',
+    body: `営業は${SHOP_INFO.hours}。仕事のあとや、運動のあとの時間にも寄れます。駐車場は店舗前・店舗裏にあり、無料です。`,
+  },
+]
+
+const CHOOSE = [
+  { when: '全身をひととおり', course: `計${b70.minutes}分`, note: `${b70.breakdown}。はじめての方にも選びやすい長さです。` },
+  { when: '時間をかけたい日', course: `計${b100.minutes}分`, note: `${b100.breakdown}。` },
+  { when: '頭のケアも受けたい', course: hs60.name, note: `${hs60.breakdown}。` },
+  { when: '足裏も受けたい', course: fs60.name, note: `${fs60.breakdown}。` },
+]
+
+const FAQS = [
+  {
+    q: '男性向けのメニューはありますか？',
+    a: '男性向け・女性向けで分けたメニューはありません。どなたも同じメニュー・同じ料金です。ほぐしてほしい部位や強さをお伝えいただければ、それに合わせて進めます。',
+  },
+  {
+    q: '肩や腰など、決まった部位を中心にほぐしてもらえますか？',
+    a: `受付のときに、ほぐしてほしい部位をお伝えください。計${b70.minutes}分のコースは「${b70.breakdown}」で、10分をお好きな部位に使えます。強めがよいときも、そのときにお伝えください。`,
+  },
+  {
+    q: '運動のあとに受けてもいいですか？',
+    a: '受けていただけます。ほぐしてほしい部位を、受付のときにお伝えください。痛み・しびれ・発熱など体調に不安があるときは、医療機関にご相談ください。',
+  },
+]
+
+const RELATED = [
+  { label: '仕事帰りに', href: '/scene/after-work', desc: 'コースごとの、終わる時間の目安' },
+  { label: '夜遅くに', href: '/scene/night', desc: '閉店までに収まるコースの、開始の時刻の目安' },
+  { label: '運動のあと', href: '/symptom/sports', desc: '体を動かした日の、コースの選び方' },
+  { label: 'デスクワークのあと', href: '/symptom/desk-work', desc: '座りっぱなしの日の、コースの選び方' },
+  { label: 'もみほぐし', href: '/menu/body-care', desc: '45分から120分までの、もみほぐしのコース' },
+  { label: 'スタッフ', href: '/staff', desc: '施術を担当するスタッフの紹介' },
+]
+
+const linkCls = 'text-brown-600 border-b border-brown-300 pb-px hover:text-brown-500'
 
 export default function SceneMenPage() {
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
-      />
+      <JsonLd data={faqSchema(FAQS)} />
 
+      {/* ===== Hero ===== */}
       <div className="bg-sand-100 pt-28 pb-12 lg:pt-36 lg:pb-16">
         <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <Breadcrumb
-            items={[
-              { label: '地域・シーン別', href: '/area/kimitsu' },
-              { label: '男性のお客様へ' },
-            ]}
-          />
-          <div className="mt-4">
-            <p className="font-en text-xs tracking-widest uppercase text-brown-400 mb-3">For Men</p>
+          <Breadcrumb items={[{ label: 'ご利用シーン', href: '/scene' }, { label: '男性の方' }]} />
+          <div className="mt-4 max-w-2xl">
+            <p className="font-en text-xs tracking-widest uppercase text-brown-600 mb-3">For Men</p>
             <h1 className="text-3xl lg:text-4xl font-light tracking-wide text-stone-800 leading-snug">
-              男性のお客様も大歓迎です
+              男性の方も、どうぞ。
+              <br />
+              服装・強さ・コースのこと
             </h1>
-            <p className="mt-4 text-stone-700 text-sm leading-loose max-w-2xl">
-              「男性が入りにくいのでは」という心配は不要です。MARISAでは男性のお客様も多くいらっしゃいます。肩こり・腰のつらさ・仕事疲れ・スポーツ後のケアなど、男性に多いお悩みにしっかりアプローチします。
+            <p className="mt-5 text-stone-700 text-sm leading-loose">
+              男性の方もご利用いただけます。ホットペッパービューティーのお店の紹介でも、「メンズにもオススメ」と掲載しています。
+              はじめての方が気にしやすい服装・強さ・コースの選び方を、順にまとめました。
             </p>
+            <ul className="mt-5 flex flex-wrap gap-2" aria-label="お店の基本情報">
+              {FACTS.map((f) => (
+                <li key={f} className="text-xs tracking-wide text-brown-700 bg-cream-50 border border-sand-300 px-3 py-1.5">
+                  {f}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-7 flex flex-col sm:flex-row gap-3" data-cta="men-hero">
+              <ReserveButton label="空き状況を見る・予約する" cta="men-hero" />
+              <a
+                href={PHONE_TEL}
+                className="inline-flex items-center justify-center px-7 py-3.5 text-sm tracking-widest border border-brown-400 text-brown-600 hover:bg-cream-50 transition-colors"
+              >
+                電話する（{PHONE}）
+              </a>
+            </div>
+            <div className="mt-5">
+              <ReviewSummary compact />
+            </div>
           </div>
         </div>
       </div>
 
+      {/* ===== はじめてのときに気になること ===== */}
+      <section className="py-16 lg:py-24 bg-cream-50">
+        <div className="max-w-6xl mx-auto px-5 lg:px-8 grid lg:grid-cols-[1.2fr_1fr] gap-10 lg:gap-14 items-start">
+          <div>
+            <SectionHeader en="First Visit" ja="はじめてのときに気になること" />
+            <dl className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {POINTS.map((p) => (
+                <div key={p.title} className="border border-sand-200 bg-cream-50 p-6">
+                  <dt className="text-base font-medium text-stone-800 mb-2 tracking-wide">{p.title}</dt>
+                  <dd className="text-sm text-stone-700 leading-loose">{p.body}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-6 text-sm text-stone-700 leading-relaxed">
+              受付からお会計までの流れは、
+              <Link href="/first" className={linkCls}>
+                初めての方へ
+              </Link>
+              にまとめています。
+            </p>
+          </div>
+          <figure className="lg:mt-16">
+            <div className="relative aspect-[3/2] overflow-hidden">
+              <Image
+                src="/LINE_ALBUM_もみほぐしMARISA_260615_18.jpg"
+                alt="受付のカウンター席と、奥に見える施術ベッド"
+                fill
+                className="object-cover"
+                sizes="(max-width: 1024px) 100vw, 40vw"
+              />
+            </div>
+            <figcaption className="mt-2 text-xs text-stone-600">受付のカウンター。奥が施術のスペースです。</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      {/* ===== コース ===== */}
+      <section className="py-16 lg:py-24 bg-sand-100">
+        <div className="max-w-7xl mx-auto px-5 lg:px-8">
+          <SectionHeader
+            en="Courses"
+            ja="コースの選び方"
+            lead="時間と、ほぐしてほしい部位で選んでください。料金は税込です。"
+          />
+          <div className="mt-10">
+            <CourseCards ids={['body-70', 'body-100', 'headset-60', 'footset-60']} cta="men-courses" columns={2} />
+          </div>
+          <div className="mt-12 max-w-3xl">
+            <h3 className="text-lg font-light tracking-wide text-stone-800">選び方の目安</h3>
+            <dl className="mt-5 divide-y divide-sand-300 border-y border-sand-300">
+              {CHOOSE.map((row) => (
+                <div key={row.when} className="py-4 sm:grid sm:grid-cols-[10rem_1fr] sm:gap-6">
+                  <dt className="text-sm font-medium text-stone-800">{row.when}</dt>
+                  <dd className="mt-1 sm:mt-0 text-sm text-stone-700 leading-relaxed">
+                    <span className="text-stone-800">{row.course}</span>。{row.note}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-6 text-sm text-stone-700 leading-relaxed">
+              ほぐしてほしい部位が決まっているときは、
+              <Link href="/symptom/stiff-shoulder" className={linkCls}>
+                肩・首まわり
+              </Link>
+              ・
+              <Link href="/symptom/lower-back" className={linkCls}>
+                腰・背中まわり
+              </Link>
+              ・
+              <Link href="/symptom/sports" className={linkCls}>
+                運動のあと
+              </Link>
+              のページもどうぞ。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ===== FAQ ===== */}
       <section className="py-16 lg:py-24 bg-cream-50">
         <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Why MARISA" ja="男性が選ぶ理由" lead="こんな方が多くご来店されています" />
-          <div className="mt-10 grid gap-5">
-            {[
-              {
-                title: 'デスクワーク・PC疲れの肩こりに',
-                body: '長時間パソコンに向かい続けることで固まった肩や首。特に30〜50代の働き盛り世代に多いお悩みです。施術前にお悩みを伝えていただければ、その部位を重点的にほぐします。',
-              },
-              {
-                title: '長時間の運転・立ち仕事の腰疲れに',
-                body: '運転業・立ち仕事の方は背中・腰・臀部まわりに疲れが蓄積しやすくなります。就業後にMARISAに立ち寄り、体を整えてから帰宅されるリピーターも多くいらっしゃいます。',
-              },
-              {
-                title: 'スポーツ後のケアに',
-                body: '週末のスポーツやジムトレーニング後の筋肉の疲れをほぐすためにご来店される方も増えています。パフォーマンス維持のためのセルフケアとして定期的にご利用いただいています。',
-              },
-              {
-                title: '気軽に来れる雰囲気',
-                body: 'MARISAは清潔で落ち着いた雰囲気のサロンです。「なんとなく入りにくい」というイメージはお越しいただければすぐに解消されます。施術着完備で、仕事帰りのスーツのままでもOKです。',
-              },
-            ].map((item, i) => (
-              <div key={i} className="bg-sand-100 border border-sand-200 p-6">
-                <p className="font-medium text-stone-800 mb-2 tracking-wide text-sm">{item.title}</p>
-                <p className="text-sm text-stone-700 leading-loose">{item.body}</p>
+          <SectionHeader en="FAQ" ja="男性の方のご質問" />
+          <div className="mt-8 space-y-4">
+            {FAQS.map((f) => (
+              <div key={f.q} className="border border-sand-200 bg-cream-50 p-6">
+                <h3 className="text-sm font-medium text-stone-800 mb-3 leading-snug tracking-wide">
+                  <span className="font-en text-brown-500 mr-2" aria-hidden="true">
+                    Q.
+                  </span>
+                  {f.q}
+                </h3>
+                <p className="text-sm text-stone-700 leading-loose">{f.a}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      <section className="py-16 bg-sand-100">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Recommended" ja="男性におすすめのコース" lead="お悩みに合わせてお選びください" />
-          <div className="mt-8 space-y-4">
-            <div className="bg-cream-50 border border-sand-200 p-6">
-              <p className="font-medium text-stone-800 mb-2 tracking-wide">もみほぐし 60〜90分</p>
-              <p className="text-sm text-stone-700 leading-loose">
-                男性に最も人気のコースです。60分は全身をバランスよくケアでき、初めての方にもおすすめ。90分は仕事終わりのまとまった疲れをリセットしたい方、週1〜2回のメンテナンスとしてご利用の方に人気です。施術前にお体の状態をお伝えいただければ、気になる部位を重点的にアプローチします。
-              </p>
-            </div>
-            <div className="bg-cream-50 border border-sand-200 p-6">
-              <p className="font-medium text-stone-800 mb-2 tracking-wide">足つぼセット</p>
-              <p className="text-sm text-stone-700 leading-loose">
-                立ち仕事・長距離移動が多い方の足の疲れやむくみに対応。足裏へのアプローチで全身のだるさもやわらぎやすくなります。もみほぐしとの組み合わせでケアの充実感が高まります。
-              </p>
-            </div>
-            <div className="bg-cream-50 border border-sand-200 p-6">
-              <p className="font-medium text-stone-800 mb-2 tracking-wide">鍼灸（公式サイト予約限定）</p>
-              <p className="text-sm text-stone-700 leading-loose">
-                慢性的な肩こり・腰のつらさが気になる方向けに鍼灸もご用意しています。鍼灸のご予約は公式サイトからのみ承っています。もみほぐしとは異なるアプローチでお体をサポートします。
-              </p>
-              <div className="mt-3">
-                <Link href={BMERIT_URL} className="text-xs tracking-widest text-brown-400 border-b border-brown-300 pb-px hover:text-brown-500" target="_blank" rel="noopener noreferrer">鍼灸の予約はこちら（公式サイト）→</Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="py-16 bg-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Voice" ja="男性のお客様の声" lead="実際にご利用いただいた方から" />
-          <div className="mt-8 space-y-4">
-            <div className="border-l-2 border-brown-300 pl-5 py-2">
-              <p className="text-sm text-stone-700 leading-loose">「最初は少し躊躇しましたが、入店してみたら普通に歓迎してもらえて安心しました。肩こりがかなり楽になり、今では月に一度は通っています。」（40代・会社員）</p>
-            </div>
-            <div className="border-l-2 border-brown-300 pl-5 py-2">
-              <p className="text-sm text-stone-700 leading-loose">「仕事帰りに寄れる時間帯なのがありがたい。23時まで受け付けてくれるので、残業後でも間に合います。」（30代・営業職）</p>
-            </div>
-            <div className="border-l-2 border-brown-300 pl-5 py-2">
-              <p className="text-sm text-stone-700 leading-loose">「腰が重くて困っていましたが、施術後は体が軽く感じやすくなりました。無料駐車場があるのも助かります。」（50代・運転業）</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="py-16 bg-sand-100">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="FAQ" ja="よくある質問" />
-          <div className="mt-8 space-y-4">
-            {faqSchema.mainEntity.map((item, i) => (
-              <div key={i} className="border border-sand-200 bg-cream-50 p-6">
-                <p className="text-sm font-medium text-stone-800 mb-3 tracking-wide">
-                  <span className="font-en text-brown-400 mr-2">Q.</span>{item.name}
-                </p>
-                <p className="text-sm text-stone-700 leading-loose pl-5">{item.acceptedAnswer.text}</p>
-              </div>
+      {/* ===== あわせて読みたい ===== */}
+      <section className="py-16 lg:py-20 bg-sand-100">
+        <div className="max-w-5xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="Related" ja="あわせて読みたい" />
+          <ul className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {RELATED.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className="group block h-full border border-sand-200 bg-cream-50 p-5 hover:border-brown-300 transition-colors">
+                  <span className="block text-sm font-medium text-stone-800 tracking-wide group-hover:text-brown-500">{l.label}</span>
+                  <span className="mt-1.5 block text-xs text-stone-600 leading-relaxed">{l.desc}</span>
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </section>
 
-      <section className="py-12 bg-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <p className="text-xs tracking-widest text-greige-400 mb-4 uppercase">Related</p>
-          <div className="flex flex-wrap gap-3 text-xs">
-            {[
-              { label: '君津でマッサージをお探しの方', href: '/area/kimitsu' },
-              { label: 'メニュー・料金', href: '/menu' },
-              { label: '定期メンテナンス', href: '/scene/regular' },
-              { label: 'よくある質問', href: '/faq' },
-            ].map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                className="border border-sand-300 px-3 py-1.5 text-stone-700 hover:border-brown-300 hover:text-brown-500 transition-colors"
-              >
-                {l.label}
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="py-20 lg:py-28 bg-brown-600 text-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8 text-center">
-          <p className="font-en text-xs tracking-widest text-sand-300 uppercase mb-4">Reservation</p>
-          <h2 className="text-2xl lg:text-3xl font-light tracking-wide mb-6">ご予約はこちらから</h2>
-          <p className="text-sm text-sand-300 leading-loose mb-10">夜0時まで営業・当日予約OK・無料駐車場完備。</p>
-          <div className="flex flex-wrap justify-center gap-4">
-            <ReserveButton href={HPB_URL} label="ホットペッパーで予約する" variant="light" size="lg" />
-            <ReserveButton href="/menu" label="メニューを見る" variant="outline" size="lg" />
-          </div>
-        </div>
-      </section>
+      <BookingPanel cta="men-bottom" />
     </>
   )
 }

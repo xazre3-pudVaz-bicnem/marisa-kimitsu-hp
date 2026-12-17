@@ -1,297 +1,274 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
 import Link from 'next/link'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import SectionHeader from '@/components/ui/SectionHeader'
-import ReserveButton from '@/components/ui/ReserveButton'
-import { BMERIT_URL, HPB_URL, LINE_URL, SHOP_INFO, SITE_URL } from '@/lib/constants'
+import CourseCards from '@/components/sections/CourseCards'
+import BookingPanel from '@/components/sections/BookingPanel'
+import ReviewSummary from '@/components/sections/ReviewSummary'
+import JsonLd from '@/components/seo/JsonLd'
+import { faqSchema } from '@/lib/schema'
+import { DRIVE_FROM, PHONE, PHONE_TEL, SHOP_INFO } from '@/lib/constants'
+import { courseById } from '@/data/menu'
+
+/*
+ * 富津方面（青堀・大貫）から（2026-12-16 に作り直し）。青堀だけのページは作らず、ここで青堀・富津市役所・大貫をまとめる。
+ * 店は君津市杢師にあり、富津市内には無いことをはっきり書く。富津の名所・地元の事情は書かない。
+ * 道順は青堀駅からのものだけ確かめた（県道157号 → 人見大橋 → 県道225号 → 県道158号。2026-12-16 の経路計算）。
+ * 富津市役所・大貫駅からは距離と時間だけ（道路の名前は確かめていない）
+ */
+
+const PATH = '/area/futtsu'
+const AOBORI = DRIVE_FROM.aoboriStation
+const CITY_HALL = DRIVE_FROM.futtsuCityHall
+const ONUKI = DRIVE_FROM.onukiStation
+const TITLE = '富津（青堀・大貫）からのアクセス｜MARISA 君津店'
+const DESCRIPTION = `青堀駅から君津市杢師の店舗まで約${AOBORI.km}km・${AOBORI.minutes}、富津市役所から約${CITY_HALL.km}km、大貫駅から約${ONUKI.km}km・${ONUKI.minutes}（車の目安）。青堀駅からの道順と無料駐車場、予約の考え方をご案内します。`
 
 export const metadata: Metadata = {
-  title: '富津からのアクセス・マッサージ｜MARISA 君津店',
-  description: '富津方面からもみほぐし・マッサージをお探しの方へ。MARISA 君津店は富津から車で約15分。夜0時まで・当日予約OK・無料駐車場。',
-  keywords: ['富津 マッサージ', '富津 もみほぐし', '富津 リラクゼーション', '富津 肩こり ケア'],
+  title: TITLE,
+  description: DESCRIPTION,
+  keywords: ['富津 もみほぐし', '青堀 もみほぐし', '大貫 もみほぐし', '富津 リラクゼーション', '富津から 君津'],
   openGraph: {
-    title: '富津からのアクセス・マッサージ｜MARISA 君津店',
-    description: '富津方面からもみほぐし・マッサージをお探しの方へ。MARISA 君津店は富津から車で約15分。夜0時まで・当日予約OK・無料駐車場。',
+    title: TITLE,
+    description: DESCRIPTION,
+    url: PATH,
+    siteName: SHOP_INFO.name,
     images: [{ url: '/og-image.jpg', width: 1200, height: 630 }],
     locale: 'ja_JP',
     type: 'website',
   },
   twitter: { card: 'summary_large_image' },
-  alternates: { canonical: `${SITE_URL}/area/futtsu` },
+  alternates: { canonical: PATH },
 }
 
-const faqSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: [
-    {
-      '@type': 'Question',
-      name: '富津からMARISAまでどのくらいかかりますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: '富津市街地からは国道127号線経由で車で約15〜20分ほどです。竹岡・天羽方面からは約20〜25分を目安にお越しください。館山自動車道・君津IC経由でも同程度でお越しいただけます。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '夜遅くでも受けられますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: '夜0時まで営業しており、最終受付は23:00です。富津でのお仕事帰りや夕方以降のご利用も大歓迎です。年中無休ですので、平日・休日を問わずご来店いただけます。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '当日予約できますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'はい、当日予約も承っています。ホットペッパービューティーからオンラインで空き状況をご確認のうえご予約いただくとスムーズです。急なご予定でもできる限りご対応しますので、まずはご確認ください。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '鍼灸もできますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'はい、鍼灸・美容鍼のご予約はBMERITよりお受けしています。もみほぐしと組み合わせてのご利用も可能です。ご予約の際に詳細をご確認ください。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '駐車場はありますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'はい、店舗前に無料駐車場をご用意しています。富津方面からお車でお越しの方も駐車料金は一切かかりません。安心してご来店ください。',
-      },
-    },
-  ],
-}
+const ROUTE = '県道157号を進んで人見大橋を渡り、県道225号から県道158号へ進む道順'
 
-const menus = [
-  { name: 'もみほぐし', time: '45分〜', price: '¥3,500〜', href: '/menu/body-care', desc: '肩こり・腰痛・全身の疲れをしっかりほぐします' },
-  { name: 'ヘッドリラックス', time: '60分〜', price: '¥5,000〜', href: '/menu/head', desc: '頭・首・肩のコリをまとめてケア' },
-  { name: '足つぼ', time: '45分〜', price: '¥3,500〜', href: '/menu/foot', desc: '立ち仕事・歩き疲れに。足裏から全身をサポート' },
-  { name: '鍼灸・美容鍼', time: '60分〜', price: '要予約', href: BMERIT_URL, desc: '本格的な鍼施術。BMERITよりご予約ください', external: true },
+const faqs = [
+  {
+    q: '青堀駅からは、どの道を通りますか？',
+    a: `${ROUTE}が一例です。距離は約${AOBORI.km}km、車で${AOBORI.minutes}が目安です。`,
+  },
+  {
+    q: '大貫駅のあたりからだと、どのくらいかかりますか？',
+    a: `大貫駅からは約${ONUKI.km}km、車で${ONUKI.minutes}が目安です。道順は出発地で変わるため、カーナビには「${SHOP_INFO.address}」と入れてください。`,
+  },
+  {
+    q: '富津市役所のあたりからだと、どのくらいですか？',
+    a: `富津市役所からは約${CITY_HALL.km}km、車で${CITY_HALL.minutes}が目安です。道路の混み具合で前後します。`,
+  },
+]
+
+const related = [
+  { href: '/access', label: 'アクセス・駐車場', note: '地図と、駐車場の停め方' },
+  { href: '/scene/parking', label: '車でお越しの方へ', note: '駐車場と、車での来店' },
+  { href: '/scene/holiday', label: '休日のご利用', note: '時間に余裕のある日に' },
+  { href: '/scene/same-day', label: '当日のご予約', note: '今日行きたいときの予約のしかた' },
+  { href: '/area/kisarazu', label: '木更津方面から', note: `木更津駅から車で${DRIVE_FROM.kisarazuStation.minutes}` },
+  { href: '/area/sodegaura', label: '袖ケ浦方面から', note: `袖ケ浦駅から車で${DRIVE_FROM.sodegauraStation.minutes}` },
+  { href: '/area', label: '近隣エリアからお越しの方へ', note: '方面ごとの時間の目安' },
+  { href: '/guide/foot-reflexology', label: '足つぼ・リフレクソロジーとは', note: '足つぼセットを選ぶ前に' },
 ]
 
 export default function AreaFuttsuPage() {
+  const body100 = courseById('body-100')
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
-      />
+      <JsonLd data={faqSchema(faqs)} />
 
-      {/* Page Header */}
+      {/* ===== ページの見出し ===== */}
       <div className="bg-sand-100 pt-28 pb-12 lg:pt-36 lg:pb-16">
         <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <Breadcrumb
-            items={[
-              { label: '地域・シーン別', href: '/area/kimitsu' },
-              { label: '富津方面からお越しの方' },
-            ]}
-          />
+          <Breadcrumb items={[{ label: '近隣エリアから', href: '/area' }, { label: '富津から' }]} />
           <div className="mt-4">
-            <p className="font-en text-xs tracking-widest uppercase text-brown-400 mb-3">
-              From Futtsu
-            </p>
+            <p className="font-en text-xs tracking-widest uppercase text-brown-600 mb-3">From Futtsu</p>
             <h1 className="text-3xl lg:text-4xl font-light tracking-wide text-stone-800 leading-snug">
-              富津方面からのご来店も歓迎しています
+              富津方面（青堀・大貫）からお越しの方へ
             </h1>
             <p className="mt-4 text-stone-700 text-sm leading-loose max-w-2xl">
-              富津市・竹岡・天羽エリアからお車で約15〜20分。国道127号線を使ってアクセスしやすいMARISA君津店へ、ぜひお気軽にお越しください。夜0時まで営業していますので、仕事帰りや休日のリフレッシュにもご活用いただけます。
+              当店は{SHOP_INFO.address}にあります（富津市内ではありません）。青堀駅からは約{AOBORI.km}km・車で{AOBORI.minutes}、大貫駅からは約{ONUKI.km}km・車で{ONUKI.minutes}が目安です。
             </p>
           </div>
         </div>
       </div>
 
-      {/* Access from Futtsu */}
+      {/* ===== 出発地ごとの目安 ===== */}
       <section className="py-16 lg:py-24 bg-cream-50">
         <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Access from Futtsu" ja="富津市からのアクセス詳細" />
-          <div className="mt-8 space-y-5 text-sm text-stone-700 leading-loose">
-            <p>
-              富津市からMARISA君津店へは、国道127号線を北上してお越しいただくのが最もわかりやすいルートです。富津市街地を出発して君津方面へ向かうと、約15〜20分でお到着いただけます。
-            </p>
-            <p>
-              竹岡・天羽エリアからは、国道127号線を経由して君津市内へ入り、杢師交差点付近が目印となります。こちらからは約20〜25分ほどを目安にお越しください。道路はほぼ直線的でわかりやすく、初めての方でも迷いにくいルートです。
-            </p>
-            <p>
-              館山自動車道（館山道）をご利用の場合は、君津インターチェンジで下車してください。インターを降りてから店舗まで約10分ですので、高速道路をご利用の富津方面のお客様にも便利なルートです。富津竹岡インターから乗車するとさらに短時間でアクセスできます。
-            </p>
-            <p>
-              店舗前には無料駐車場をご用意していますので、お車でのご来店でも安心です。富津市内にはリラクゼーションサロンが少ないエリアもあるかと思いますが、君津のMARISAはそうしたお客様のご来店も大歓迎です。カーナビには「千葉県君津市杢師3-20-10」とご入力ください。
-            </p>
-          </div>
-
-          {/* Route summary */}
-          <div className="mt-10 bg-sand-100 border border-sand-200 p-6 space-y-3 text-sm">
-            <p className="font-medium text-stone-800 tracking-wide mb-4">富津からのルート目安</p>
-            <div className="flex gap-4 text-stone-700">
-              <span className="text-brown-400 shrink-0">●</span>
-              <span>富津市街地 → 国道127号線北上 → 君津市杢師 → MARISA（約15〜20分）</span>
-            </div>
-            <div className="flex gap-4 text-stone-700">
-              <span className="text-brown-400 shrink-0">●</span>
-              <span>竹岡・天羽方面 → 国道127号線北上 → 君津市杢師 → MARISA（約20〜25分）</span>
-            </div>
-            <div className="flex gap-4 text-stone-700">
-              <span className="text-brown-400 shrink-0">●</span>
-              <span>富津竹岡IC → 館山自動車道 → 君津IC → MARISA（約15分）</span>
-            </div>
+          <SectionHeader
+            en="Distance"
+            ja="出発地ごとの目安"
+            lead="2026年12月に地図の経路計算で調べた目安です。道路の混み具合で前後します。"
+          />
+          <div className="mt-8 overflow-x-auto">
+            <table className="w-full min-w-[420px] text-sm border-collapse">
+              <caption className="sr-only">富津市内の出発地から店舗までの距離と、車での時間の目安</caption>
+              <thead>
+                <tr className="bg-stone-800 text-cream-50 text-xs">
+                  <th scope="col" className="p-3 text-left font-medium tracking-wide">出発地</th>
+                  <th scope="col" className="p-3 text-left font-medium tracking-wide">距離</th>
+                  <th scope="col" className="p-3 text-left font-medium tracking-wide">車での時間（目安）</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[AOBORI, CITY_HALL, ONUKI].map((d) => (
+                  <tr key={d.label} className="border-b border-sand-200">
+                    <th scope="row" className="p-3 text-left font-normal text-stone-800">{d.label}</th>
+                    <td className="p-3 text-stone-700">約{d.km}km</td>
+                    <td className="p-3 text-stone-700">{d.minutes}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       </section>
 
-      {/* Why Futtsu residents choose MARISA */}
-      <section className="py-16 lg:py-24 bg-cream-100">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Why Choose MARISA" ja="富津市の方にMARISAが選ばれる理由" />
-          <div className="mt-8 space-y-5 text-sm text-stone-700 leading-loose">
-            <p>
-              富津エリアの皆様からMARISAが選ばれる理由のひとつが、営業時間の長さです。夜0時まで営業（最終受付23:00）していますので、日中お忙しい方でも仕事帰りにお立ち寄りいただけます。
-            </p>
-            <p>
-              無料駐車場を完備していることも、お車でお越しになる富津方面のお客様にとって大きなメリットです。駐車場の心配なく、ゆったりとした気持ちでお越しいただけます。
-            </p>
-            <p>
-              年中無休で営業していますので、お休みの曜日を気にする必要がありません。祝日や年末年始も通常通り営業していますので、急なご予定でもご予約いただけます。ホットペッパービューティーから24時間いつでもオンラインご予約が可能です。
-            </p>
-            <p>
-              もみほぐし・ヘッドリラックス・足つぼなど豊富なメニューをご用意しています。45分3,500円〜とリーズナブルな価格設定で、定期的なメンテナンスとしてもご活用いただけます。疲れが溜まったと感じたときに気軽にお越しいただける、身近なリラクゼーションサロンを目指しています。
-            </p>
-            <p>
-              また、鍼灸・美容鍼のメニューもご用意しており、体の深部からのケアをサポートします。もみほぐしとの組み合わせで、より効果的な施術が期待できます。鍼灸のご予約はBMERITよりお申し込みください。
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Menu Cards */}
+      {/* ===== 道順 ===== */}
       <section className="py-16 lg:py-24 bg-sand-100">
         <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Menu" ja="対応メニュー" lead="富津方面からお越しの方にもご利用いただけるメニューをご紹介します" />
-          <div className="mt-8 grid gap-4 sm:grid-cols-2">
-            {menus.map((m) => (
-              <Link
-                key={m.name}
-                href={m.href}
-                target={m.external ? '_blank' : undefined}
-                rel={m.external ? 'noopener noreferrer' : undefined}
-                className="block bg-cream-50 border border-sand-200 p-5 hover:border-brown-300 transition-colors"
-              >
-                <p className="font-medium text-stone-800 tracking-wide mb-1">{m.name}</p>
-                <p className="text-xs text-greige-400 mb-2">{m.time} / {m.price}</p>
-                <p className="text-xs text-stone-700 leading-relaxed">{m.desc}</p>
-              </Link>
-            ))}
+          <SectionHeader
+            en="Route"
+            ja="青堀駅からの道順"
+            lead="経路の一例です。道路状況やカーナビの設定で変わります。"
+          />
+          <div className="mt-8 space-y-4 text-sm text-stone-700 leading-loose">
+            <p>青堀駅からは、{ROUTE}が一例です。</p>
+            <p>富津市役所や大貫駅のあたりからは、出発地によって通る道が変わります。</p>
+            <p>
+              カーナビには、住所「{SHOP_INFO.address}」を入れてください。スマートフォンなら、Googleマップの経路案内も使えます。
+            </p>
+            <p>館山自動車道を使う場合は、君津ICから{DRIVE_FROM.kimitsuIc.minutes}です。</p>
           </div>
+          <a
+            href={SHOP_INFO.googleMapRouteUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-6 inline-flex items-center border border-brown-400 text-brown-600 text-xs tracking-widest px-5 py-2.5 hover:bg-brown-500 hover:text-cream-50 transition-colors"
+          >
+            Googleマップで経路を見る
+          </a>
         </div>
       </section>
 
-      {/* Shop info table */}
-      <section className="py-12 bg-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="Shop Info" ja="店舗情報" />
-          <dl className="mt-6 divide-y divide-sand-200 text-sm">
-            {[
-              { label: '店舗名', value: SHOP_INFO.name },
-              { label: '住所', value: SHOP_INFO.address },
-              { label: '営業時間', value: '10:00〜24:00（最終受付23:00）年中無休' },
-              { label: '駐車場', value: '無料駐車場あり（店舗前）' },
-              { label: '富津市から', value: '車で約15〜20分（国道127号線経由）' },
-              { label: '君津ICから', value: '車で約10分（館山自動車道利用）' },
-            ].map((item) => (
-              <div key={item.label} className="flex gap-6 py-3">
-                <dt className="w-28 shrink-0 text-greige-400 tracking-wide">{item.label}</dt>
-                <dd className="text-stone-700 leading-loose">{item.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </section>
-
-      {/* FAQ */}
-      <section className="py-16 bg-sand-100">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader en="FAQ" ja="よくある質問" />
-          <div className="mt-8 space-y-4">
-            {faqSchema.mainEntity.map((item, i) => (
-              <div key={i} className="border border-sand-200 bg-cream-50 p-6">
-                <p className="text-sm font-medium text-stone-800 mb-3 tracking-wide">
-                  <span className="font-en text-brown-400 mr-2">Q.</span>
-                  {item.name}
-                </p>
-                <p className="text-sm text-stone-700 leading-loose pl-5">
-                  {item.acceptedAnswer.text}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Related links */}
-      <section className="py-12 bg-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <p className="text-xs tracking-widest text-greige-400 mb-4 uppercase">Related</p>
-          <div className="flex flex-wrap gap-3 text-xs">
-            {[
-              { label: '君津でマッサージをお探しの方', href: '/area/kimitsu' },
-              { label: '木更津方面からお越しの方', href: '/area/kisarazu' },
-              { label: '房総エリアの方へ', href: '/area/boso' },
-              { label: 'アクセス・駐車場', href: '/access' },
-              { label: 'メニュー・料金', href: '/menu' },
-              { label: 'よくある質問', href: '/faq' },
-            ].map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                className="border border-sand-300 px-3 py-1.5 text-stone-700 hover:border-brown-300 hover:text-brown-500 transition-colors"
-              >
-                {l.label}
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* CTA */}
-      <section className="py-20 lg:py-28 bg-brown-600 text-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8 text-center">
-          <p className="font-en text-xs tracking-widest text-sand-300 uppercase mb-4">
-            Reservation
-          </p>
-          <h2 className="text-2xl lg:text-3xl font-light tracking-wide mb-6">
-            ご予約はこちらから
-          </h2>
-          <p className="text-sm text-sand-300 leading-loose mb-10">
-            夜0時まで営業・当日予約OK・無料駐車場完備。富津方面からのご来店もお気軽にどうぞ。
-          </p>
-          <div className="flex flex-wrap justify-center gap-4">
-            <ReserveButton
-              href={HPB_URL}
-              label="ホットペッパーで予約する"
-              variant="light"
-              size="lg"
-            />
-            {LINE_URL && (
-              <ReserveButton
-                href={LINE_URL}
-                label="LINEで問い合わせ"
-                variant="outline"
-                size="lg"
+      {/* ===== 着いたら・駐車場 ===== */}
+      <section className="py-16 lg:py-24 bg-cream-50">
+        <div className="max-w-5xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="Parking" ja="着いたら・駐車場" />
+          <div className="mt-10 grid gap-10 md:grid-cols-[1fr_280px] md:items-start">
+            <div className="space-y-4 text-sm text-stone-700 leading-loose">
+              <p>{SHOP_INFO.landmark}</p>
+              <p>{SHOP_INFO.parkingDetail}</p>
+              <p>
+                停め方の詳しいご案内は、
+                <Link href="/scene/parking" className="text-brown-600 underline underline-offset-2">
+                  車でお越しの方へ
+                </Link>
+                のページにまとめています。
+              </p>
+            </div>
+            <figure className="max-w-xs mx-auto md:max-w-none">
+              <Image
+                src="/LINE_ALBUM_もみほぐしMARISA_260615_28.jpg"
+                alt="道路側から見た店舗。白い平屋の前に駐車スペースがあり、道路沿いに「もみほぐし marisa」の看板が立っている"
+                width={1108}
+                height={1477}
+                sizes="(min-width: 768px) 280px, 320px"
+                className="w-full h-auto"
               />
-            )}
-            <ReserveButton
-              href="/access"
-              label="アクセスを確認する"
-              variant="outline"
-              size="lg"
-            />
+              <figcaption className="mt-2 text-xs text-stone-600">道路側から見た店舗と、店の前の駐車スペース</figcaption>
+            </figure>
           </div>
         </div>
       </section>
+
+      {/* ===== 予約の時間 ===== */}
+      <section className="py-16 lg:py-24 bg-sand-100">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="Timing" ja="移動の時間を見込んだ予約" />
+          <div className="mt-8 space-y-4 text-sm text-stone-700 leading-loose">
+            <p>営業は{SHOP_INFO.hours}です。大貫駅のあたりからは、移動に{ONUKI.minutes}かかります。</p>
+            <p className="border-l-2 border-brown-300 pl-4 text-stone-800">
+              最終受付の{SHOP_INFO.lastOrder}に間に合うよう、移動の時間を見込んでご予約ください。
+            </p>
+            <p>
+              予約の枠は、お着替えやご相談を含む目安です。{body100.minutes}分のコースなら、約{body100.slotMinutes}分を見込んでください。
+            </p>
+            <p>空き状況は、公式WEB予約の画面で確かめられます。</p>
+            <p>
+              遅れそうなときは、
+              <a href={PHONE_TEL} className="text-brown-600 underline underline-offset-2">
+                お電話（{PHONE}）
+              </a>
+              でお知らせください。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ===== コース ===== */}
+      <section className="py-16 lg:py-24 bg-cream-50">
+        <div className="max-w-5xl mx-auto px-5 lg:px-8">
+          <SectionHeader
+            en="Courses"
+            ja="車で来る日に選びやすいコース"
+            lead="コースに決まりはありません。移動の時間とのバランスで選べます。"
+          />
+          <div className="mt-8 max-w-3xl space-y-3 text-sm text-stone-700 leading-loose">
+            <p>はじめての方には、70分（60分＋10分サービス）が選びやすい長さです。</p>
+            <p>時間をかけて全身をほぐしたい日は、100分（90分＋10分サービス）があります。</p>
+            <p>立ち仕事や歩いた日には、全身のもみほぐしに足つぼを30分組み合わせる足つぼセットもあります。</p>
+          </div>
+          <div className="mt-10">
+            <CourseCards ids={['body-70', 'body-100', 'footset-90']} cta="area-futtsu-courses" />
+          </div>
+          <div className="mt-6">
+            <ReviewSummary compact />
+          </div>
+        </div>
+      </section>
+
+      {/* ===== よくある質問 ===== */}
+      <section className="py-16 lg:py-24 bg-sand-100">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="FAQ" ja="富津方面からのよくある質問" />
+          <div className="mt-8 space-y-4">
+            {faqs.map((f) => (
+              <div key={f.q} className="border border-sand-200 bg-cream-50 p-6">
+                <h3 className="text-sm font-medium text-stone-800 mb-3 leading-snug tracking-wide">
+                  <span className="font-en text-brown-600 mr-2" aria-hidden="true">
+                    Q.
+                  </span>
+                  {f.q}
+                </h3>
+                <p className="text-sm text-stone-700 leading-loose pl-5">{f.a}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ===== あわせて読みたい ===== */}
+      <section className="py-12 lg:py-16 bg-cream-50">
+        <div className="max-w-3xl mx-auto px-5 lg:px-8">
+          <h2 className="text-base font-medium tracking-wide text-stone-800 mb-5">あわせて読みたい</h2>
+          <ul className="grid sm:grid-cols-2 gap-3">
+            {related.map((l) => (
+              <li key={l.href}>
+                <Link
+                  href={l.href}
+                  className="block h-full border border-sand-300 bg-cream-50 px-4 py-3 hover:border-brown-300 transition-colors"
+                >
+                  <span className="block text-sm text-stone-800">{l.label}</span>
+                  <span className="block mt-0.5 text-xs text-stone-600">{l.note}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <BookingPanel cta="area-futtsu-bottom" />
     </>
   )
 }

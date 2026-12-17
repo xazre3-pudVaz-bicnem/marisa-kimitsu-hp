@@ -4,7 +4,8 @@ import { CATEGORY_NAMES } from '@/lib/blog'
 import { NAV_ITEMS } from '@/lib/constants'
 import { LOCKS_PREFIX, RUNS_PREFIX, parseRunPath, runPath, type BlobOps } from './blob'
 import { ClaudeStopError, callClaude, sumCost, type ClaudeCallLog, type ModelFallback } from './claude'
-import { SITE_PAGES } from './site-pages'
+import { SITE_FAQS, SITE_PAGES } from './site-pages'
+import { checkText, errorsOf } from '@/lib/content-guard'
 import {
   SITE,
   TOPICS,
@@ -18,6 +19,9 @@ import {
   type TopicSource,
 } from './generate'
 import { fitsUseWindow, seasonPromptLine, useWindowMonths } from './season-guard'
+import { PLAN_TOPICS, type PlanTopic } from './plan'
+import { CONSOLIDATED_TOPICS } from './consolidated'
+import { REDIRECTED_BLOG_SLUGS } from '@/lib/redirected-slugs'
 
 /**
  * 題材を自動で作る（2026-12-07 夕から。依頼者の指示「補充しなくても全てのページ完全自動で投稿されるようにして」）。
@@ -28,8 +32,10 @@ import { fitsUseWindow, seasonPromptLine, useWindowMonths } from './season-guard
  *   - いつ：毎朝 8:10（日本時間）の Cron（/api/cron/daily-post?slot=topics）。使っていない題材が 30 本より少なければ補充（API は 2 回まで）、
  *     30 本以上なら API を呼ばずに見送り。記事を書く回で題材が1本も無ければ、その場で1回だけ補充する
  *   - 何を渡すか：書き手が使う事実（SITE と書き手のプロンプトにある「当日予約OK」）、手の題材、自動の題材、既にある記事の題名・キーワード、
- *     その日に失敗した題材、使わないことにした題材（RETIRED_AUTO_TOPICS）、固定ページの全部（lib/autopost/site-pages.ts の 76 ページ。
- *     その疑問・検索意図はページが受け持つ）、今日の日付と季節
+ *     その日に失敗した題材、使わないことにした題材（RETIRED_AUTO_TOPICS）、固定ページの全部（lib/autopost/site-pages.ts。
+ *     2026-12-16 から 46 ページ。その疑問・検索意図はページが受け持つ）、今日の日付と季節、
+ *     90 日の計画の題材（./plan.ts）と、固定ページにまとめた元の手の題材（./consolidated.ts）（2026-12-16 から。どちらも同じ・似た題材にしない）、
+ *     固定ページの中のよくある質問（site-pages.ts の SITE_FAQS・約 190 問。2026-12-16 から。言い換えの重なりは題名の似かたでは拾えないため。pageFaqLines）
  *   - 検査（落ちた候補は理由つきで実行の記録 blog/runs/<日付>/<時刻>-topics-<結果>.json に残す）：
  *     形（題名・slug・カテゴリ・キーワード・事実・検索意図）／slug が英小文字とハイフンだけで、既にある記事・題材と重ならない／
  *     カテゴリがサイトのもの／禁止の言葉（書き手のプロンプトの禁止表現と同じ系統＋料金・キャンペーン・日付・医療の言葉）／
@@ -116,7 +122,8 @@ const NAV_PAGES: { label: string; href: string }[] = NAV.flatMap((i) => [
 /**
  * 固定ページ（題材の候補を出すときに全部渡し、題名の似かたも比べる。この検索意図はページが受け持つ）。
  * 2026-12-07 夕の1回目の補充はナビの項目だけを渡していたため、ガイド（/guide/…）・シーン（/scene/…）の
- * ページと同じ疑問の題材が出た → lib/autopost/site-pages.ts の全 76 ページを渡す
+ * ページと同じ疑問の題材が出た → lib/autopost/site-pages.ts の全ページを渡す（2026-12-16 に 76 → 46 ページ。
+ * ページを足す・消す・題名を変えたら `npx tsx scripts/gen-site-pages.tsx` で作り直す）
  */
 export const FIXED_PAGES: { label: string; href: string }[] = SITE_PAGES.map((p) => ({ label: p.title, href: p.href }))
 const keywordKey = (s: string) =>
@@ -141,55 +148,50 @@ const OWNED_KEYWORDS = new Set(
 export const PAGE_OWNED_WORDS =
   /千葉|木更津|袖ケ浦|袖ヶ浦|富津|市原|館山|南房総|安房|房総|鴨川|当日|駐車|深夜|夜遅|頻度|料金|\d+\s*分|男性|女性|シニア|高齢/
 
-// ─── 題名の似かた（文字の 2-gram の Dice 係数） ───────────────────────────────
+// ─── 題名の似かた（文字の 2-gram の Dice 係数。2026-12-16 に ./similarity.ts へ移した） ─────────────────────
 
-/** 比べる前の形：全角半角をそろえ、小文字にし、店の名前（どの題名にも入る）と記号・空白を除く */
-export function normTitleForDice(s: string): string {
-  return s
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/もみほぐし\s*marisa|marisa\s*君津店|marisa/g, '')
-    .replace(/[\s、。，．・：:；;！!？?「」『』（）()［］[\]【】〜~—–_/／｜|＋+＆&＊*"'“”‘’-]/g, '')
-}
-
-function bigrams(s: string): Map<string, number> {
-  const n = normTitleForDice(s)
-  const m = new Map<string, number>()
-  for (let i = 0; i < n.length - 1; i++) {
-    const b = n.slice(i, i + 2)
-    m.set(b, (m.get(b) ?? 0) + 1)
-  }
-  return m
-}
-
-export function dice(a: string, b: string): number {
-  const A = bigrams(a)
-  const B = bigrams(b)
-  let inter = 0
-  let na = 0
-  let nb = 0
-  for (const v of A.values()) na += v
-  for (const v of B.values()) nb += v
-  for (const [k, v] of A) inter += Math.min(v, B.get(k) ?? 0)
-  return na + nb ? (2 * inter) / (na + nb) : 0
-}
-
-export function maxPairDice(titles: string[]): number {
-  let max = 0
-  for (let i = 0; i < titles.length; i++) for (let j = i + 1; j < titles.length; j++) max = Math.max(max, dice(titles[i], titles[j]))
-  return max
-}
-
-/** 手で選んだ題名どうしの最大（実測 0.549）＋0.05 と 0.5 の小さいほう */
-export const DICE_THRESHOLD = Math.min(maxPairDice(TOPICS.map((t) => t.title)) + 0.05, 0.5)
+export { dice, maxPairDice, normTitleForDice, DICE_THRESHOLD } from './similarity'
+import { dice, DICE_THRESHOLD } from './similarity'
 
 // ─── 候補の検査 ───────────────────────────────────────────────────────────────
 
 /** 日本時間の日付（"YYYY-MM-DD"） */
 const jstDay = (d: Date) => new Date(d.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10)
 
-/** 今日作る題材が記事になりそうな期間（毎日 1 本使う前提：今日選べる未使用の数の日数あと〜その 45 日あと） */
-export const windowFor = (selectable: number) => ({ from: Math.max(0, selectable), to: Math.max(0, selectable) + 45 })
+const addDaysJst = (d: string, n: number) => {
+  const [y, m, day] = d.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, day + n)).toISOString().slice(0, 10)
+}
+
+/**
+ * 今日作る題材が記事になりそうな期間（何日あと〜その 45 日あと）。1 日に 1 本使う。
+ * opts が無いとき：今日選べる未使用の数の日数あとから（もとの見込み）。
+ * opts があるとき：90 日の計画の題材（./plan.ts）を使う日は計画が先に使われるので、計画の外の未使用の題材（手の題材・自動の題材）を
+ * 計画の無い日だけで使い終える日から数える（2026-12-16 レビュー：計画のあいだは自動の題材を 2 日に 1 本ほどしか使わず、
+ * 毎日 1 本の見込みでは季節の題材が季節を外れて、補充が増えていた）
+ */
+export function windowFor(selectable: number, opts?: { today: string; used: Iterable<string>; plan?: readonly PlanTopic[] }) {
+  const base = Math.max(0, selectable)
+  if (!opts) return { from: base, to: base + 45 }
+  const used = new Set(opts.used)
+  const pending = (opts.plan ?? PLAN_TOPICS)
+    .filter((t) => !used.has(t.slug))
+    .map((t) => t.notBefore)
+    .sort()
+  // selectable には今日選べる計画の題材も入っているので、それを除いた数が「計画の外の、いま使える題材」
+  let left = Math.max(0, base - pending.filter((d) => d <= opts.today).length)
+  let day = 0
+  let p = 0
+  for (; day < 3650; day++) {
+    if (p < pending.length && pending[p] <= addDaysJst(opts.today, day)) {
+      p++ // この日は計画の題材を使う
+      continue
+    }
+    if (left === 0) break // この日に、いま作る題材が初めて使われる
+    left--
+  }
+  return { from: day, to: day + 45 }
+}
 
 export type Rejected = { title: string; slug: string; reasons: string[] }
 
@@ -201,19 +203,36 @@ const isStrArr = (v: unknown): v is string[] => Array.isArray(v) && v.every(isSt
  */
 export function validateCandidates(
   candidates: unknown[],
-  ctx: { posts: PostMeta[]; auto: AutoTopic[]; now?: Date; win?: { from?: number; to?: number } },
+  ctx: {
+    posts: PostMeta[]
+    auto: AutoTopic[]
+    now?: Date
+    win?: { from?: number; to?: number }
+    /** 90 日の計画の題材（既定は ./plan.ts の全部。試験で計画の題材そのものを確かめるときは [] を渡す） */
+    plan?: readonly PlanTopic[]
+  },
 ): { accepted: AutoTopic[]; rejected: Rejected[] } {
   const base = (ctx.now ?? new Date()).getTime()
   const categories = new Set(Object.keys(CATEGORY_NAMES))
+  const plan = ctx.plan ?? PLAN_TOPICS
   const taken = new Set<string>([
     ...TOPICS.map((t) => t.slug),
+    ...plan.map((t) => t.slug),
+    ...CONSOLIDATED_TOPICS.map((t) => t.slug),
     ...ctx.auto.map((t) => t.slug),
     ...ctx.posts.map((p) => p.slug),
     ...ctx.posts.map((p) => p.slug.replace(/-\d{8}$/, '')),
   ])
-  // 比べる題名：手の題材・自動の題材（使わないことにしたものも）・記事・固定ページ
+  // 比べる題名：手の題材・計画の題材・固定ページにまとめた元の題材・自動の題材（使わないことにしたものも）・記事・固定ページ
   const titles = [
-    ...new Set([...TOPICS.map((t) => t.title), ...ctx.auto.map((t) => t.title), ...ctx.posts.map((p) => p.title), ...SITE_PAGES.map((p) => p.title)]),
+    ...new Set([
+      ...TOPICS.map((t) => t.title),
+      ...plan.map((t) => t.title),
+      ...CONSOLIDATED_TOPICS.map((t) => t.title),
+      ...ctx.auto.map((t) => t.title),
+      ...ctx.posts.map((p) => p.title),
+      ...SITE_PAGES.map((p) => p.title),
+    ]),
   ]
   const factIds = new Set(FACTS.map((f) => f.id))
   const accepted: AutoTopic[] = []
@@ -241,12 +260,16 @@ export function validateCandidates(
     if (searchIntent.length < 8 || searchIntent.length > 150) reasons.push('searchIntent（8〜150 文字）')
 
     // slug の重なり
-    if (slug && (taken.has(slug) || accepted.some((a) => a.slug === slug))) reasons.push(`slug「${slug}」は使用済み`)
+    if (slug && REDIRECTED_BLOG_SLUGS.has(slug)) reasons.push(`slug「${slug}」は固定ページへ転送している記事の URL（書いても表示されない）`)
+    else if (slug && (taken.has(slug) || accepted.some((a) => a.slug === slug))) reasons.push(`slug「${slug}」は使用済み`)
 
     // 禁止の言葉・日付・数字
     const text = [title, ...(tags ?? []), searchIntent].join('\n').normalize('NFKC').toLowerCase()
     const banned = TOPIC_BANNED.filter((w) => text.includes(w.normalize('NFKC').toLowerCase()))
     if (banned.length) reasons.push(`禁止の言葉：${banned.join('・')}`)
+    // 文章の決まり（サイト・記事と同じ lib/content-guard.ts。症状の名前・「マッサージ」など。2026-12-16）
+    const guardHits = errorsOf(checkText([title, ...(tags ?? []), searchIntent].join('\n')))
+    if (guardHits.length) reasons.push(`文章の決まりに合わない言葉：${[...new Set(guardHits.map((h) => h.match))].join('・')}`)
     if (DATE_PATTERNS.some((re) => re.test([title, ...(tags ?? [])].join(' ').normalize('NFKC')))) reasons.push('日付・年が入っている')
     const digits = ([title, ...(tags ?? [])].join(' ').normalize('NFKC').match(/\d+/g) ?? []).filter((d) => !FACT_DIGITS.has(d))
     if (digits.length) reasons.push(`事実に無い数字：${[...new Set(digits)].join('・')}`)
@@ -401,9 +424,12 @@ export function buildTopicPrompt(input: {
   retired?: { title: string; slug: string; reason: string }[]
   /** 題材が記事になりそうな期間（今日からの日数）。無ければ既定（今日〜75 日あと） */
   win?: { from?: number; to?: number }
+  /** 90 日の計画の題材（既定は ./plan.ts の全部） */
+  plan?: readonly PlanTopic[]
 }) {
   const retired = input.retired ?? []
-  const system = `あなたは${SITE.name}のブログの編集者です。${SITE.name}は${SITE.area}を主な対象エリアとする${SITE.business}サロンです。
+  const plan = input.plan ?? PLAN_TOPICS
+  const system = `あなたは${SITE.name}のブログの編集者です。${SITE.name}は${SITE.area}にある、${SITE.business}の店です。
 毎日1本公開するブログ記事の「題材」（題名・slug・カテゴリ・検索キーワード）を考えます。本文は別の書き手が、題名・カテゴリ・キーワードを見て書きます。
 
 # 使ってよい事実（[id] 文）
@@ -414,7 +440,10 @@ ${FACTS.map((f) => `[${f.id}] ${f.text}`).join('\n')}
 - 一年中読める題材にする。料金・割引・キャンペーン・クーポン・イベント・日付・年・特定の月を題材にしない（季節の一般的な話題は可）
 - 上の事実と、これまでの題材に出てくる施術・設備・時間だけを使う。ほかのサービス・メニュー・設備・資格・数字・実績・お客様の声を作らない
 - 医療と誤解される題材にしない。次の言葉は題名・キーワード・検索意図に使わない：${TOPIC_BANNED.join('・')}
-- 「身体の状態に合わせたケア」「負担をやわらげるサポート」「日々のメンテナンス」「すっきり感を目指す」のような言い方は可
+- 法律と広告の決まり（サイト全体と同じ。1つでもあれば落とす）：「マッサージ」（国家資格の名前）、症状・病気の名前（肩こり・首こり・腰痛・頭痛・眼精疲労・
+  不眠・冷え性・むくみ・自律神経・慢性・ゆがみ・矯正 など）、体のしくみや結果（血行・血流・代謝・疲労回復・疲れが取れる・楽になる・体を整える）、
+  効果・改善・解消・症状 を題名・キーワード・検索意図に使わない。体の部位（肩・首まわり、腰・背中まわり、目元、足裏）と場面で言う
+- 「日々のメンテナンス」「ひと息つく時間」「ほぐしたい部位」のような言い方は可
 - 既にある記事・題材と同じ内容にしない（言い換え・語順を変えただけ・地域名を変えただけも同じとみなす）。今回出す候補どうしも、同じ疑問・同じ検索意図にしない（1つの検索意図に1件）
 - 固定ページが受け持つ検索語（ユーザーのメッセージの一覧と、「君津 マッサージ」「君津 肩こり」のような地域名＋施術名・症状名そのもの）を主キーワードにしない。
   主キーワードには、君津以外の地域名・当日・駐車・深夜・夜遅く・頻度・料金・〜分・男性・女性・シニア・高齢も入れない（地域・シーン・ガイドのページが受け持つ）
@@ -434,15 +463,15 @@ JSON だけを出す：{"topics": [...]}。${input.n} 件。各件は
 - title：日本語で 20〜45 文字くらい。読者の状況や疑問が分かる題名（「：」で副題を付けてもよい）
 - slug：英小文字・数字・ハイフンだけ。内容が分かる英語 2〜6 語（例 "shoulder-care-after-desk-work"）。日付や連番を付けない
 - category：${Object.keys(CATEGORY_NAMES).join(' / ')} のどれか
-- tags：検索キーワード 3〜4 個（例「デスクワーク 肩こり」）。最初の1個が記事の主キーワード
+- tags：検索キーワード 3〜4 個（例「デスクワーク 肩まわり」）。最初の1個が記事の主キーワード
 - factsUsed：題材が頼る事実 1〜4 個。上の [id]（例 "hours"）か、事実の文・これまでの題材の題名からそのまま抜き出した語句（例 "無料駐車場あり"）だけ。
   題材の slug やページの URL（/menu/… など）は事実ではないので書かない（書いた候補は落とす）
 - searchIntent：検索する人が知りたいこと（1文）`
 
-  const staticTitles = new Set(TOPICS.map((t) => t.title))
+  const staticTitles = new Set([...TOPICS, ...plan].map((t) => t.title))
   const autoTitles = new Set(input.auto.map((t) => t.title))
   const otherPostTitles = [...new Set(input.posts.map((p) => p.title))].filter((t) => !staticTitles.has(t) && !autoTitles.has(t))
-  const known = new Map([...TOPICS, ...input.auto].map((t) => [t.slug, t.title]))
+  const known = new Map([...TOPICS, ...plan, ...input.auto].map((t) => [t.slug, t.title]))
   const line = (t: { title: string; slug: string; category: string; tags: string[] }) =>
     `- ${t.title}（${t.slug}・${t.category}・${t.tags.join('／')}）`
 
@@ -452,8 +481,14 @@ ${seasonPromptLine(input.today, input.win)}
 ## これまでの題材（サロンが手で選んだもの。どれも記事になっています）
 ${TOPICS.map(line).join('\n')}
 
+## これから書く予定の題材（サロンが選んだ 90 日の計画。記事になったもの・これから書くもの。同じ・似た題材にしない）
+${plan.length ? plan.map(line).join('\n') : '（ありません）'}
+
 ## 自動で作った題材（記事になったもの・これから書くもの）
 ${input.auto.length ? input.auto.map(line).join('\n') : '（まだありません）'}
+
+## 固定ページにまとめた元の題材（記事にしない。同じ・似た題材にしない。題名の言葉はサイトの決まりに合わないものを含むので、言葉も使わない）
+${CONSOLIDATED_TOPICS.map((t) => `- ${t.title}（${t.slug}）`).join('\n')}
 
 ## そのほかの記事の題名
 ${otherPostTitles.length ? otherPostTitles.map((t) => `- ${t}`).join('\n') : '（ありません）'}
@@ -465,8 +500,26 @@ ${input.avoid.length ? input.avoid.map((s) => `- ${known.get(s) ?? s}（${s}）`
 ${retired.length ? retired.map((t) => `- ${t.title}（${t.slug}）… ${t.reason}`).join('\n') : '（ありません）'}
 
 ## 固定ページ（この疑問・検索意図はページが受け持つ。記事の主題にしない）
-${FIXED_PAGES.map((p) => `- ${p.label}（${p.href}）`).join('\n')}`
+${FIXED_PAGES.map((p) => `- ${p.label}（${p.href}）`).join('\n')}
+
+## 固定ページの中のよくある質問（ページが答えている。同じ疑問を、言い換えても題材にしない。「…」は数字などが入る所）
+${pageFaqLines().join('\n')}`
   return { system, user }
+}
+
+/**
+ * 固定ページの中のよくある質問を、同じ文はまとめて「- 質問（/a・/b）」の行にする。
+ * 2026-12-16：90 日の計画の 4 件が、ページの中の FAQ（/faq の「話さずに過ごしても…」など）と同じ疑問だった。
+ * 題名の似かた（Dice）では言い換えの重なりを拾えない（本物の重なりでも 0.29〜0.38）ため、題材を作るモデルに一覧で渡す
+ */
+export function pageFaqLines(faqs: readonly { href: string; q: string }[] = SITE_FAQS): string[] {
+  const byQ = new Map<string, string[]>()
+  for (const f of faqs) {
+    const hrefs = byQ.get(f.q) ?? []
+    if (!hrefs.includes(f.href)) hrefs.push(f.href)
+    byQ.set(f.q, hrefs)
+  }
+  return [...byQ].map(([q, hrefs]) => `- ${q}（${hrefs.join('・')}）`)
 }
 
 /**
@@ -764,7 +817,7 @@ export class AutoTopicStore implements TopicSource {
           break
         }
         const all = await this.listAll() // 使わないことにした題材とも重ねない
-        const win = windowFor(unusedAfter) // いま今日選べる未使用の数から、記事になりそうな期間
+        const win = windowFor(unusedAfter, { today: jstDay(this.now()), used: slugs }) // 未使用の数と計画の残りから、記事になりそうな期間
         calls++
         const c0 = Date.now()
         const candidates = await this.ask(input.posts, all, input.avoid, { deadlineMs, log, fallbacks, win })
@@ -821,6 +874,17 @@ export class AutoTopicStore implements TopicSource {
 /**
  * その日に失敗した題材（記事の回の記録 blog/runs/<日付>/ の失敗と、試して落ちた題材）。その日はもう選ばない
  */
+/**
+ * 今日と、その前の days-1 日に失敗した題材（記事を書く回で、いちばん先に試す題材から外す）。
+ * 2026-12-16 レビュー：その日の失敗だけを外していたので、書けない計画の題材を毎日いちばん先に試し続けていた。
+ * 外すのは days 日のあいだだけ（そのあとは、また計画の順で試す）。Blob の一覧は 1 日 1 回なので、days を大きくしすぎない
+ */
+export async function failedTopicsRecent(ops: BlobOps, today: string, days = 4): Promise<string[]> {
+  const out = new Set<string>()
+  for (let i = 0; i < days; i++) for (const id of await failedTopicsToday(ops, addDaysJst(today, -i))) out.add(id)
+  return [...out]
+}
+
 export async function failedTopicsToday(ops: BlobOps, date: string): Promise<string[]> {
   const out = new Set<string>()
   for (const e of await ops.list(`${RUNS_PREFIX}${date}/`)) {

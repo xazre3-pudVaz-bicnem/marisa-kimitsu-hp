@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { SITE_URL } from '@/lib/constants'
+import { jsonLdString } from '@/lib/schema'
 
 interface BreadcrumbItem {
   label: string
@@ -28,19 +29,19 @@ export default function Breadcrumb({ items }: BreadcrumbProps) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdString(schema) }}
       />
       <nav aria-label="パンくずリスト" className="py-3">
-        <ol className="flex flex-wrap items-center gap-x-2 text-xs text-greige-400">
+        <ol className="flex flex-wrap items-center gap-x-2 text-xs text-stone-600">
           {all.map((item, i) => (
             <li key={i} className="flex items-center gap-x-2">
-              {i > 0 && <span>/</span>}
+              {i > 0 && <span aria-hidden="true">/</span>}
               {item.href ? (
                 <Link href={item.href} className="hover:text-brown-400 transition-colors">
                   {item.label}
                 </Link>
               ) : (
-                <span className="text-stone-700">{item.label}</span>
+                <span className="text-stone-700" aria-current="page">{item.label}</span>
               )}
             </li>
           ))}

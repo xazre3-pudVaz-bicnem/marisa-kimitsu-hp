@@ -12,6 +12,8 @@ import {
   vercelBlobOps,
   type BlobEntry,
 } from '@/lib/autopost/blob'
+import redirectList from '@/data/redirects.json'
+import { checkText, errorsOf } from '@/lib/content-guard'
 
 /**
  * ブログの記事の読み出し口（ページ・sitemap・トップの新着はここだけを使う）。
@@ -169,7 +171,37 @@ async function blobPosts(): Promise<BlogPost[]> {
 }
 
 /** 全記事（本文つき）。1回の描画の中では1回だけ読む（react の cache） */
-const getAllPostsWithContent = cache(async (): Promise<BlogPost[]> => mergePosts(readLocalPosts(), await blobPosts()))
+const getAllPostsWithContent = cache(async (): Promise<BlogPost[]> =>
+  mergePosts(readLocalPosts(), await blobPosts()).filter((p) => !REDIRECTED_SLUGS.has(p.slug) && !hiddenByGuard(p)),
+)
+
+/**
+ * 文章の決まり（lib/content-guard.ts の error）に合わない記事は出さない（一覧・sitemap・関連記事に出さず、記事の URL は 404）。
+ * 自動投稿は公開の前に、保存する形（題名・説明・タグ・本文）で同じ検査を通す（lib/autopost/generate.ts の articleProblems(body, topic)。
+ * 2026-12-16 から）ので、ここで止まるのは古い記事か、手で置いた記事だけ。
+ * 直すときは、content/blog に同じ slug で直した版を置く（Git の版が Blob の版より優先。README.md「ブログの記事を直す」）
+ */
+export function failsContentGuard(p: Pick<BlogPost, 'title' | 'description' | 'tags' | 'content'>): boolean {
+  return errorsOf(checkText([p.title, p.description, p.tags.join(' '), p.content].join('\n'))).length > 0
+}
+const warnedHidden = new Set<string>()
+function hiddenByGuard(p: BlogPost): boolean {
+  if (!failsContentGuard(p)) return false
+  if (!warnedHidden.has(p.slug)) {
+    warnedHidden.add(p.slug)
+    console.warn(`[blog] 文章の決まりに合わないため出さない記事: ${p.slug}`)
+  }
+  return true
+}
+
+/**
+ * 転送した記事（data/redirects.json の /blog/〜。重複・固定ページへまとめた記事）は、一覧・sitemap・関連記事に出さない。
+ * 自動投稿の「使った題材」の判定（lib/autopost/store.ts）はこれを通らないので、転送した記事の題材が選び直されることは無い
+ */
+const REDIRECTED_SLUGS = new Set(
+  (redirectList as { source: string }[]).filter((r) => r.source.startsWith('/blog/')).map((r) => r.source.slice('/blog/'.length)),
+)
+export const isRedirectedPost = (slug: string) => REDIRECTED_SLUGS.has(slug)
 
 const toMeta = ({ content, ...meta }: BlogPost): BlogPostMeta => {
   void content
@@ -215,6 +247,17 @@ export async function getRecentPosts(n = 5, excludeSlug?: string): Promise<BlogP
   return (await getAllPosts()).filter((p) => p.slug !== excludeSlug).slice(0, n)
 }
 
+/** 関連記事：同じタグの数（2点ずつ）と同じカテゴリ（1点）で並べ、同点は新しい順 */
+export async function getRelatedPosts(post: BlogPostMeta, n = 3): Promise<BlogPostMeta[]> {
+  const tags = new Set(post.tags)
+  return (await getAllPosts())
+    .filter((p) => p.slug !== post.slug)
+    .map((p, i) => ({ p, i, score: p.tags.filter((t) => tags.has(t)).length * 2 + (p.category === post.category ? 1 : 0) }))
+    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .slice(0, n)
+    .map(({ p }) => p)
+}
+
 /**
  * 記事の本文の先頭の「# 見出し」を外す（ページの見出し h1 に題名があるので、h1 が2つ並んでいた。2026-12-07）。
  * 本文の最初の行が「# 」のときだけ外す（161 本中 134 本が、題名か題名の言い換えを「# 」で始めていた。本文の途中の h1 は無い）
@@ -223,8 +266,11 @@ export function bodyWithoutLeadingH1(content: string): string {
   return content.replace(/^\s*#[ \t][^\r\n]*(?:\r?\n)+/, '')
 }
 
+/**
+ * 'YYYY-MM-DD' → 'YYYY.MM.DD'。文字列のまま並べ替える（日本時間の0時を Date にしてから getDate すると、
+ * UTC で動く Vercel では前の日になっていた。2026-12-16 に直した）
+ */
 export function formatDate(dateStr: string): string {
-  const d = new Date(dateStr + 'T00:00:00+09:00')
-  if (isNaN(d.getTime())) return dateStr
-  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr)
+  return m ? `${m[1]}.${m[2]}.${m[3]}` : dateStr
 }

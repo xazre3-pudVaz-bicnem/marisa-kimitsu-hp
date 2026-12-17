@@ -1,19 +1,39 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import Image from 'next/image'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import SectionHeader from '@/components/ui/SectionHeader'
-import ReserveButton from '@/components/ui/ReserveButton'
-import { BMERIT_URL, LINE_URL } from '@/lib/constants'
+import CourseCards from '@/components/sections/CourseCards'
+import BookingPanel from '@/components/sections/BookingPanel'
+import JsonLd from '@/components/seo/JsonLd'
+import { faqSchema, serviceSchema } from '@/lib/schema'
+import { ACUPUNCTURE_SCHEDULE, BMERIT_URL, PHONE, PHONE_TEL, SHOP_INFO } from '@/lib/constants'
+import { courseById, yen } from '@/data/menu'
+
+/*
+ * 美容鍼（美顔鍼）。はり師・きゅう師の国家資格を持つスタッフ「なお」が担当。
+ * 2026-12-16 に書き直し（厚生労働省「あはき・柔整広告ガイドライン」VI-3・VI-4）：
+ * - 小顔・リフトアップ・たるみ・ハリ・くすみ・若返りなど、見た目の変化をうたわない（効果の表示になる）
+ * - 起こりうること（お顔の内出血など）と、受けられない場合を先に書く
+ * - 予約は公式WEB予約・電話のみ（ホットペッパービューティーには載せていない）
+ * - 公式WEB予約のメニュー名は「美顔鍼（たるみやハリ 美容目的）」。このサイトでは「美顔鍼（美容目的）」と書く（オーナーに確認中：docs/content-rules.md）
+ */
+const course = courseById('beauty')
+// 時間の決まっている曜日だけ（「その他の曜日：ご相談ください」は、文のあとの「ほかの曜日は…」で言う）
+const scheduleText = ACUPUNCTURE_SCHEDULE.filter((s) => s.time.includes('〜'))
+  .map((s) => `${s.day.replace('曜日', '')} ${s.time}`)
+  .join('・')
 
 export const metadata: Metadata = {
-  title: '美容鍼｜もみほぐし・MARISA 君津店',
-  description:
-    '千葉県君津市のリラクゼーションサロン「MARISA」の美容鍼・美顔鍼。顔まわりを整えたい方・美容目的のケアに。美顔鍼¥3,500。君津で美容鍼・美顔鍼・美容鍼灸をお探しの方に。公式予約限定。',
-  keywords: ['君津 美容鍼', '君津 美顔鍼', '君津 鍼灸', '君津 鍼 もみほぐし', '君津 美容鍼灸'],
+  title: '美容鍼（美顔鍼）｜はり師・きゅう師が担当｜MARISA 君津店',
+  description: `お顔まわりに細い鍼を用いる、美容を目的としたメニュー（美顔鍼 ${yen(course.price)}・税込）。国家資格（はり師・きゅう師）を持つスタッフが担当。ご予約は公式WEB予約・お電話のみ。君津市杢師。`,
+  keywords: ['君津 美容鍼', '君津 美顔鍼', '美容鍼 君津市', '美顔鍼 はり師'],
   openGraph: {
-    title: '美容鍼｜もみほぐし・MARISA 君津店',
-    description:
-      '千葉県君津市のリラクゼーションサロン「MARISA」の美容鍼。顔まわりを整えたい方・美容目的のケアに。美顔鍼¥3,500。公式予約限定・金曜土曜中心。',
+    siteName: SHOP_INFO.name,
+    title: '美容鍼（美顔鍼）｜はり師・きゅう師が担当｜MARISA 君津店',
+    description: `美顔鍼 ${yen(course.price)}（税込）。国家資格を持つスタッフが担当。公式WEB予約・お電話のみ。`,
+    url: '/menu/beauty-acupuncture',
+    images: [{ url: '/og-image.jpg', width: 1200, height: 630 }],
     locale: 'ja_JP',
     type: 'website',
   },
@@ -21,350 +41,187 @@ export const metadata: Metadata = {
   alternates: { canonical: '/menu/beauty-acupuncture' },
 }
 
-const faqSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: [
-    {
-      '@type': 'Question',
-      name: '美容鍼はホットペッパーから予約できますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: '美容鍼はホットペッパービューティーには掲載しておりません。公式WEB予約またはLINEよりご予約・ご相談ください。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '美容鍼はいつ受けられますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: '美容鍼も鍼灸スタッフが対応するため、基本的には金曜日（10:00〜22:00）・土曜日（10:00〜14:00）の対応となります。その他曜日は要相談で対応できる場合がございます。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '美容鍼はどのような方におすすめですか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'お顔まわりのケアに関心がある方、リフレッシュ感を感じたい方に向いています。美容目的のケアとしてご利用いただいています。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '施術中は痛いですか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: '使用する鍼は極細のもので、チクっとする感覚がある場合もありますが、多くの方が違和感なくお受けいただいています。初めての方も安心してご相談ください。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: '一回で変化を感じられますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: '個人差がありますが、施術後にすっきりした感覚・お顔のリフレッシュ感を感じる方が多いです。継続的なケアとしてもご活用いただいています。',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: 'もみほぐしと組み合わせられますか？',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'はい、もみほぐしとの組み合わせも可能です。お体のケアとお顔まわりのケアを一度にご希望の方はカウンセリングでお申し付けください。',
-      },
-    },
-  ],
-}
-
-const courses = [
+const FAQ = [
   {
-    name: '美顔鍼（たるみやハリ 美容目的）',
-    price: '¥3,500',
-    desc: 'お顔まわりのケアを美容目的で行いたい方に向けたメニューです。ハリ感・リフレッシュ感を目指した施術を、鍼灸師の資格を持つ「なお」が担当します。',
-    badge: '',
-  },
-]
-
-const targets = [
-  '女性のお客様',
-  'お顔まわりのケアに関心がある方',
-  'すっきり感・リフレッシュ感を感じたい方',
-  'もみほぐしと合わせてケアしたい方',
-  '美容目的のケアを続けたい方',
-  '鍼灸による美容ケアを試してみたい方',
-]
-
-const faqs = [
-  {
-    q: '美容鍼はホットペッパーから予約できますか？',
-    a: '美容鍼はホットペッパービューティーには掲載しておりません。公式WEB予約またはLINEよりご予約・ご相談ください。',
+    q: '美容鍼は、ホットペッパービューティーで予約できますか？',
+    a: `美容鍼は、ホットペッパービューティーには載せていません。公式WEB予約か、お電話（${PHONE}）でご予約ください。`,
   },
   {
-    q: '美容鍼はいつ受けられますか？',
-    a: '美容鍼も鍼灸スタッフが対応するため、基本的には金曜日（10:00〜22:00）・土曜日（10:00〜14:00）の対応となります。その他曜日は要相談で対応できる場合がございます。',
+    q: '美容鍼は、何曜日に受けられますか？',
+    a: `担当するスタッフの出勤日に合わせて、${scheduleText}が中心です。ほかの曜日は、お電話でご相談ください。`,
   },
   {
-    q: '美容鍼はどのような方におすすめですか？',
-    a: 'お顔まわりのケアに関心がある方、リフレッシュ感を感じたい方に向いています。美容目的のケアとしてご利用いただいています。',
+    q: '顔に鍼をするとき、痛みはありますか？',
+    a: '鍼を刺すときにチクッと感じる方もいれば、ほとんど気にならない方もいます。感じ方には個人差があるので、不安なことは受ける前に担当者にお伝えください。',
   },
   {
-    q: '施術中は痛いですか？',
-    a: '使用する鍼は極細のもので、チクっとする感覚がある場合もありますが、多くの方が違和感なくお受けいただいています。初めての方も安心してご相談ください。',
+    q: '美容鍼と、もみほぐしを続けて受けられますか？',
+    a: 'ほかのコースと続けて受けたいときは、担当日と時間の都合があるため、お電話でご相談ください。',
   },
   {
-    q: '一回で変化を感じられますか？',
-    a: '個人差がありますが、施術後にすっきりした感覚・お顔のリフレッシュ感を感じる方が多いです。継続的なケアとしてもご活用いただいています。',
-  },
-  {
-    q: 'もみほぐしと組み合わせられますか？',
-    a: 'はい、もみほぐしとの組み合わせも可能です。お体のケアとお顔まわりのケアを一度にご希望の方はカウンセリングでお申し付けください。',
+    q: 'メイクをしたままでも受けられますか？',
+    a: 'お顔に鍼を行うメニューのため、メイクのことはご予約のときにお電話でおたずねください。',
   },
 ]
 
 export default function BeautyAcupuncturePage() {
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+      <JsonLd
+        data={[
+          serviceSchema({
+            name: '美容鍼（美顔鍼）',
+            path: '/menu/beauty-acupuncture',
+            description: 'お顔まわりに細い鍼を用いる、美容を目的としたメニュー。はり師・きゅう師の国家資格を持つスタッフが担当。公式WEB予約・電話のみ。',
+            courses: [course],
+            serviceType: '美容鍼',
+          }),
+          faqSchema(FAQ),
+        ]}
       />
 
-      {/* ===== Page Header ===== */}
-      <div className="bg-sand-100 pt-28 pb-12 lg:pt-36 lg:pb-16">
+      {/* ===== Header ===== */}
+      <div className="bg-sand-100 pt-24 pb-12 lg:pt-32 lg:pb-16">
         <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <Breadcrumb
-            items={[
-              { label: 'メニュー・料金', href: '/menu' },
-              { label: '美容鍼' },
-            ]}
-          />
-          <div className="mt-4">
-            <p className="font-en text-xs tracking-widest uppercase text-brown-400 mb-3">Beauty Acupuncture</p>
+          <Breadcrumb items={[{ label: 'メニュー・料金', href: '/menu' }, { label: '美容鍼（美顔鍼）' }]} />
+          <div className="mt-4 max-w-3xl">
+            <p className="font-en text-xs tracking-widest uppercase text-brown-600 mb-3">Beauty Acupuncture</p>
             <h1 className="text-3xl lg:text-4xl font-light tracking-wide text-stone-800">
-              美容鍼
+              美容鍼（美顔鍼）
+              <span className="block mt-3 text-base lg:text-lg text-brown-600">はり師・きゅう師（国家資格）が担当します</span>
             </h1>
-            <p className="mt-4 text-stone-700 text-sm leading-loose max-w-2xl">
-              君津のリラクゼーションサロン「MARISA」の美容鍼・美顔鍼。お顔まわりのケアに関心がある方、美容目的のケアとして取り入れたい方に。美顔鍼¥3,500。君津で美容鍼・美顔鍼をお探しの方はぜひご相談ください。
+            <p className="mt-5 text-stone-700 text-sm leading-loose">
+              お顔まわりに細い鍼を用いる、美容を目的としたメニューです。鍼を行うのは、国家資格（はり師・きゅう師）を持つスタッフ「なお」。
+              料金は{yen(course.price)}（税込）です。
             </p>
-          </div>
-        </div>
-      </div>
-
-      {/* ===== 公式予約限定 Notice ===== */}
-      <div className="bg-cream-100 border-b border-sand-200">
-        <div className="max-w-7xl mx-auto px-5 lg:px-8 py-6">
-          <div className="border-l-2 border-brown-400 pl-5 py-4">
-            <p className="text-[10px] tracking-widest text-brown-400 uppercase mb-2">Notice</p>
-            <p className="text-sm font-medium text-stone-800 mb-1">美容鍼は公式予約限定です</p>
-            <p className="text-sm text-stone-700 leading-loose">
-              美容鍼はホットペッパービューティーには掲載しておりません。ご予約は公式WEB予約またはLINEよりお問い合わせください。
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* ===== Hero Photo ===== */}
-      <div className="bg-sand-100">
-        <div className="max-w-7xl mx-auto px-5 lg:px-8 py-8">
-          {/* TODO: Replace with actual photo — public/images/menu/beauty-acupuncture.jpg */}
-          <div className="relative aspect-[16/9] bg-sand-200 flex flex-col items-center justify-center text-stone-400">
-            <svg className="w-10 h-10 mb-2 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
-            <p className="text-xs tracking-widest">写真準備中</p>
-          </div>
-        </div>
-      </div>
-
-      {/* ===== About Beauty Acupuncture ===== */}
-      <section className="py-16 lg:py-24 bg-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="About"
-            ja="MARISAの美容鍼とは"
-          />
-          <div className="mt-8">
-            <p className="text-sm text-stone-700 leading-loose mb-5">
-              美容鍼は、お顔まわりに細い鍼を使ってアプローチする美容目的のケアです。MARISAでは医療効果を目的としたものではなく、お顔のリフレッシュ感やすっきり感を感じていただきたい方に向けたリラクゼーション施術として提供しています。ハリ感・お顔まわりを整えたい方にご利用いただいています。
-            </p>
-            <p className="text-sm text-stone-700 leading-loose mb-5">
-              施術は鍼灸師の資格を持つスタッフ「なお」が担当します。極細の鍼を使用し、お顔まわりに丁寧にアプローチします。初めての方も安心してお受けいただけるよう、施術前のカウンセリングで状態やご希望を確認してから行います。
-            </p>
-            <p className="text-sm text-stone-700 leading-loose mb-8">
-              美容鍼は単体でのご利用はもちろん、もみほぐしと組み合わせることも可能です。お体のケアとお顔まわりのケアを一度に行いたい方は、カウンセリングでお気軽にお申し付けください。継続的な美容目的のケアとして月に一度のペースでご利用いただく方も多いです。
-            </p>
-            {/* TODO: Replace with actual photo — public/images/menu/beauty-acupuncture.jpg */}
-            <div className="relative aspect-[16/9] bg-sand-200 flex flex-col items-center justify-center text-stone-400">
-              <svg className="w-10 h-10 mb-2 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-              <p className="text-xs tracking-widest">写真準備中</p>
+            <div className="mt-6 border-l-2 border-brown-400 pl-5 py-3 bg-cream-50">
+              <p className="text-sm font-medium text-stone-800">ご予約は公式WEB予約・お電話のみ</p>
+              <p className="mt-1 text-xs text-stone-700 leading-relaxed">
+                ホットペッパービューティーでは受け付けていません。担当日：{scheduleText}（ほかの曜日はお電話でご相談ください）。
+              </p>
+            </div>
+            <div className="mt-6 flex flex-col sm:flex-row gap-3" data-cta="beauty-hero">
+              <a
+                href={BMERIT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-course="beauty"
+                className="inline-flex items-center justify-center bg-brown-500 text-cream-50 px-7 py-3.5 text-sm tracking-widest hover:bg-brown-600"
+              >
+                空き状況を見る・予約する
+              </a>
+              <a
+                href={PHONE_TEL}
+                className="inline-flex items-center justify-center border border-brown-400 text-brown-600 px-7 py-3.5 text-sm tracking-widest hover:bg-cream-50"
+              >
+                電話で予約・相談（{PHONE}）
+              </a>
             </div>
           </div>
         </div>
+      </div>
+
+      {/* ===== Course ===== */}
+      <section className="py-16 lg:py-20 bg-cream-100" id="courses">
+        <div className="max-w-7xl mx-auto px-5 lg:px-8">
+          <SectionHeader en="Course" ja="料金（税込）" />
+          <div className="mt-8 max-w-xl">
+            <CourseCards ids={[course.id]} cta="beauty-courses" columns={2} showDetailLink={false} />
+          </div>
+          <p className="mt-6 text-xs text-stone-600 leading-relaxed">
+            ※ 料金は自費です（健康保険は使えません）。ご予約の枠は、ご確認の時間を含む目安です。
+          </p>
+        </div>
       </section>
 
-      {/* ===== Schedule / Availability ===== */}
-      <section className="py-12 bg-sand-100">
+      {/* ===== Staff ===== */}
+      <section className="py-16 lg:py-20 bg-cream-50">
+        <div className="max-w-5xl mx-auto px-5 lg:px-8 grid md:grid-cols-[220px_1fr] gap-8 items-start">
+          <div className="relative aspect-[3/4] w-full max-w-[220px] overflow-hidden rounded-sm bg-sand-200">
+            <Image src="/S__15343701.jpg" alt="美容鍼を担当するスタッフ「なお」" fill className="object-cover" sizes="220px" />
+          </div>
+          <div>
+            <SectionHeader en="Practitioner" ja="担当するスタッフ" />
+            <p className="mt-2 text-lg text-stone-800">なお（はり師・きゅう師）</p>
+            <p className="mt-4 text-sm text-stone-700 leading-loose">
+              美容鍼の鍼は、すべて「なお」が行います。鍼を行う前に、今日の体調、鍼を受けたことがあるか、お肌の状態などをうかがってから始めます。
+              わからないことは、遠慮なくおたずねください。
+            </p>
+            <p className="mt-3 text-sm text-stone-700 leading-loose">
+              体のほうの鍼は
+              <Link href="/menu/acupuncture" className="text-brown-600 underline underline-offset-2">
+                鍼灸メニュー
+              </Link>
+              、スタッフについては
+              <Link href="/staff" className="text-brown-600 underline underline-offset-2">
+                スタッフ紹介
+              </Link>
+              をご覧ください。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ===== Before you book ===== */}
+      <section className="py-16 lg:py-20 bg-sand-100">
         <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <p className="font-en text-xs tracking-widest uppercase text-brown-400 mb-4">Schedule</p>
-          <h2 className="text-lg font-light text-stone-800 mb-6">対応可能時間</h2>
-          <p className="text-sm text-stone-700 leading-loose mb-6">
-            美容鍼も鍼灸資格を持つスタッフ「なお」が担当いたします。現在、鍼灸スタッフの出勤日は金曜日・土曜日が中心となっております。
-          </p>
-          <div className="bg-cream-50 border border-sand-200">
-            <table className="w-full text-sm">
-              <tbody>
-                {[
-                  { day: '金曜日', time: '10:00〜22:00' },
-                  { day: '土曜日', time: '10:00〜14:00' },
-                  { day: 'その他曜日', time: '要相談' },
-                ].map((row, i, arr) => (
-                  <tr key={row.day} className={i < arr.length - 1 ? 'border-b border-sand-200' : ''}>
-                    <td className="px-6 py-4 text-stone-700 w-40">{row.day}</td>
-                    <td className="px-6 py-4 text-stone-800">{row.time}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-4 text-xs text-greige-400 leading-loose">
-            その他曜日のご希望がある場合は、公式予約またはLINEより事前にご相談ください。状況により対応できる場合がございます。
-          </p>
-        </div>
-      </section>
-
-      {/* ===== Courses ===== */}
-      <section className="py-16 lg:py-24 bg-cream-100">
-        <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="Courses"
-            ja="コース・料金"
-            lead="美容目的のお顔まわりケアに。"
-            centered
-          />
-          <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl mx-auto">
-            {courses.map((course) => (
-              <div key={course.name} className="bg-cream-50 border border-sand-200 p-7 relative">
-                {course.badge && (
-                  <span className="absolute top-4 right-4 text-[10px] tracking-widest bg-brown-400 text-cream-50 px-2.5 py-1">
-                    {course.badge}
-                  </span>
-                )}
-                <h2 className="text-base font-medium text-stone-800 mb-1 tracking-wide">{course.name}</h2>
-                <p className="font-en text-2xl text-brown-400 mb-4 font-light">{course.price}</p>
-                <p className="text-sm text-stone-700 leading-loose mb-6">{course.desc}</p>
-                <ReserveButton href={BMERIT_URL} label="公式予約で申し込む" size="sm" variant="outline" />
-              </div>
-            ))}
-          </div>
-          <div className="mt-6 border-l-2 border-sand-200 pl-4 max-w-2xl mx-auto">
-            <p className="text-xs text-greige-400 leading-loose">
-              ※ 表示価格は税込み参考価格です。<br />
-              ※ 美容鍼はホットペッパービューティーには掲載しておりません。公式予約またはLINEよりご予約ください。
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* ===== Who Is It For ===== */}
-      <section className="py-16 lg:py-24 bg-sand-100">
-        <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="Recommended For"
-            ja="こんな方におすすめ"
-          />
-          <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-3xl">
-            {targets.map((t) => (
-              <div key={t} className="flex items-start gap-3 bg-cream-50 border border-sand-200 p-4">
-                <span className="w-1.5 h-1.5 rounded-full bg-brown-400 mt-2 shrink-0" />
-                <p className="text-sm text-stone-700 leading-loose">{t}</p>
-              </div>
-            ))}
-          </div>
-          <div className="mt-10 max-w-3xl">
-            <p className="text-sm text-stone-700 leading-loose">
-              美容鍼はお顔まわりのセルフケアとして取り入れたい方に向いています。日常のメンテナンスの一環として、すっきり感を目指す方にご利用いただいています。もみほぐしとの組み合わせもできますので、全身とお顔まわりのケアをまとめてご希望の方はカウンセリングでご相談ください。
-            </p>
-          </div>
+          <SectionHeader en="Before You Book" ja="受ける前に知っておいてほしいこと" />
+          <h3 className="mt-8 text-base font-medium text-stone-800">起こりうること</h3>
+          <ul className="mt-3 space-y-2 text-sm text-stone-700 leading-relaxed list-disc pl-5">
+            <li>
+              鍼を行ったところに、内出血（青あざ）が出ることがあります。お顔は目につきやすく、消えるまでに日数がかかることもあるため、
+              結婚式や撮影など大切な予定の直前は避けてください。
+            </li>
+            <li>受けたあとに、赤みやだるさを感じることがあります。</li>
+            <li>まれに、受けている途中で気分が悪くなることがあります。そのときはすぐにお知らせください。</li>
+          </ul>
+          <h3 className="mt-8 text-base font-medium text-stone-800">次の方は、ご予約の前にご相談ください</h3>
+          <ul className="mt-3 space-y-2 text-sm text-stone-700 leading-relaxed list-disc pl-5">
+            <li>妊娠中の方、発熱のある方</li>
+            <li>お顔に傷・炎症・肌荒れがある方</li>
+            <li>金属アレルギーのある方</li>
+            <li>血が止まりにくくなるお薬（血をサラサラにするお薬など）を飲んでいる方</li>
+            <li>通院中の方（かかりつけの医師にご確認のうえでご相談ください）</li>
+            <li>お酒を飲んだあとの方</li>
+          </ul>
         </div>
       </section>
 
       {/* ===== FAQ ===== */}
-      <section className="py-16 lg:py-24 bg-cream-100">
+      <section className="py-16 lg:py-20 bg-cream-50">
         <div className="max-w-3xl mx-auto px-5 lg:px-8">
-          <SectionHeader
-            en="FAQ"
-            ja="よくあるご質問"
-          />
-          <div className="mt-10 space-y-6">
-            {faqs.map((faq, i) => (
-              <div key={i} className="border border-sand-200 bg-cream-50 p-6">
-                <p className="text-sm font-medium text-stone-800 mb-3 tracking-wide">
-                  <span className="font-en text-brown-400 mr-2">Q.</span>
-                  {faq.q}
-                </p>
-                <p className="text-sm text-stone-700 leading-loose pl-5">{faq.a}</p>
+          <SectionHeader en="FAQ" ja="美容鍼のよくある質問" />
+          <dl className="mt-8 divide-y divide-sand-200 border-y border-sand-200">
+            {FAQ.map((f) => (
+              <div key={f.q} className="py-5">
+                <dt className="font-medium text-stone-800">{f.q}</dt>
+                <dd className="mt-2 text-sm text-stone-700 leading-relaxed">{f.a}</dd>
               </div>
             ))}
+          </dl>
+          <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <Link href="/menu/acupuncture" className="text-brown-600 border-b border-brown-300 pb-px">
+              鍼灸メニュー
+            </Link>
+            <Link href="/menu" className="text-brown-600 border-b border-brown-300 pb-px">
+              メニュー・料金一覧
+            </Link>
+            <Link href="/reservation" className="text-brown-600 border-b border-brown-300 pb-px">
+              ご予約の方法
+            </Link>
+            <Link href="/access" className="text-brown-600 border-b border-brown-300 pb-px">
+              アクセス・駐車場
+            </Link>
           </div>
         </div>
       </section>
 
-      {/* ===== Internal Links ===== */}
-      <section className="py-14 bg-cream-50">
-        <div className="max-w-7xl mx-auto px-5 lg:px-8">
-          <p className="text-xs tracking-widest text-greige-400 uppercase mb-6">Related</p>
-          <p className="text-sm text-stone-700 mb-6">関連するメニューやページもご覧ください。</p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl">
-            {[
-              { label: '鍼灸メニュー', href: '/menu/acupuncture' },
-              { label: 'スタッフ紹介', href: '/staff' },
-              { label: '君津でマッサージ・美容鍼をお探しの方', href: '/area/kimitsu' },
-            ].map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="border border-sand-200 bg-cream-50 text-center py-4 px-3 text-sm text-stone-700 tracking-wide hover:border-brown-300 hover:text-brown-500 transition-colors"
-              >
-                {item.label} →
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ===== CTA ===== */}
-      <section className="py-20 lg:py-28 bg-brown-600 text-cream-50">
-        <div className="max-w-3xl mx-auto px-5 lg:px-8 text-center">
-          <p className="font-en text-xs tracking-widest text-sand-300 uppercase mb-4">Reservation</p>
-          <h2 className="text-2xl lg:text-3xl font-light tracking-wide mb-4">
-            美容鍼のご予約
-          </h2>
-          <p className="text-sm text-sand-300 leading-loose mb-3">
-            美容鍼・美顔鍼は公式予約またはLINEよりご相談ください。
-          </p>
-          <p className="text-xs text-sand-300 opacity-80 leading-loose mb-10">
-            対応時間：金曜 10:00〜22:00 ／ 土曜 10:00〜14:00（その他曜日は要相談）
-          </p>
-          <div className="flex flex-wrap justify-center gap-4">
-            <ReserveButton href={BMERIT_URL} label="公式WEB予約はこちら" variant="light" size="lg" />
-            {LINE_URL && (
-              <a
-                href={LINE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="border border-sand-300 text-sand-300 hover:bg-sand-300 hover:text-brown-600 px-7 py-3.5 text-sm tracking-widest transition-colors"
-              >
-                LINEで相談する
-              </a>
-            )}
-          </div>
-          <p className="mt-6 text-xs text-sand-300 opacity-70">
-            美容鍼はホットペッパービューティーには掲載しておりません
-          </p>
-        </div>
-      </section>
+      <BookingPanel
+        cta="beauty-bottom"
+        acupunctureOnly
+        title="美容鍼のご予約"
+        lead={`公式WEB予約で「美顔鍼」を選ぶか、お電話でご予約ください。担当日：${scheduleText}。`}
+      />
     </>
   )
 }
