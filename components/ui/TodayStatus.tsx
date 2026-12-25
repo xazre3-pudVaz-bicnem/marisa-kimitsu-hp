@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from 'react'
 import { SHOP_INFO } from '@/lib/constants'
+import { YEAR_END_NOTICE } from '@/data/year-end-notice'
 
 /**
  * 「今日は何時まで受け付けているか」を、日本時間の時計から出す（営業時間の決まりだけを使う）。
@@ -10,6 +11,7 @@ import { SHOP_INFO } from '@/lib/constants'
  *   空きは「予約ページで確かめてください」と案内するだけ
  * - サーバーで描くときと、画面が動き出すまでは、時刻によらない文（営業時間）を出す
  * - 年末年始（12/26〜1/5）は営業日・時間が確かめられていないので、「営業時間内です」とは言わず、予約ページのカレンダーを見るよう案内する
+ *   ただし data/year-end-notice.ts に日程がある年（2026〜2027）は、その日程を出し、通常営業に戻る日からはふだんの表示にする
  * - 最終受付は分まで比べる（23:00 ちょうどは受付中。2026-12-16 レビュー：もとは時だけで比べ、23:00〜23:09 を「終了」と出していた）
  */
 
@@ -25,6 +27,7 @@ const LAST_MIN = toMin(SHOP_INFO.lastOrder) // 23:00
 function jstParts(d: Date) {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Tokyo',
+    year: 'numeric',
     month: 'numeric',
     day: 'numeric',
     hour: 'numeric',
@@ -32,12 +35,27 @@ function jstParts(d: Date) {
     hourCycle: 'h23',
   }).formatToParts(d)
   const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0)
-  return { month: get('month'), day: get('day'), hour: get('hour'), minute: get('minute') }
+  return { year: get('year'), month: get('month'), day: get('day'), hour: get('hour'), minute: get('minute') }
 }
 
 export function statusAt(d: Date): Status {
-  const { month, day, hour, minute } = jstParts(d)
-  const yearEnd = (month === 12 && day >= 26) || (month === 1 && day <= 5)
+  const { year, month, day, hour, minute } = jstParts(d)
+  const date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  const { lastOpenDate, closedDate, reopenDate, schedule } = YEAR_END_NOTICE
+  const inYearEnd = (month === 12 && day >= 26) || (month === 1 && day <= 5)
+  // お店に確かめた日程がある年は、日付ごとに案内する
+  if (inYearEnd && date === closedDate) {
+    return { key: `${date}-holiday`, main: '本日1月1日（金）は休業です', sub: `${schedule[2]}です。` }
+  }
+  if (inYearEnd && date <= lastOpenDate && date.slice(0, 4) === lastOpenDate.slice(0, 4)) {
+    return {
+      key: `${date}-year-end-known`,
+      main: `年末年始：${schedule[0]}、${schedule[1]}`,
+      sub: `${schedule[2]}です。空き状況は、予約ページでご確認ください。`,
+    }
+  }
+  const reopened = date >= reopenDate && date.slice(0, 7) === reopenDate.slice(0, 7)
+  const yearEnd = inYearEnd && !reopened
   const now = hour * 60 + minute
   const state = yearEnd ? 'year-end' : now < OPEN_MIN ? 'before' : now <= LAST_MIN ? 'open' : 'closed'
   // 表示が変わるのは、日付か状態が変わったときだけ

@@ -7,6 +7,7 @@ import TodayStatus from '@/components/ui/TodayStatus'
 import CourseCards from '@/components/sections/CourseCards'
 import ReviewSummary from '@/components/sections/ReviewSummary'
 import BookingPanel from '@/components/sections/BookingPanel'
+import YearEndNotice from '@/components/sections/YearEndNotice'
 import { BMERIT_URL, HPB_URL, PHONE, PHONE_TEL, SHOP_INFO, DRIVE_FROM } from '@/lib/constants'
 import { courseById, yen, SIGNATURE_COURSE_ID } from '@/data/menu'
 import { getAllPosts, formatDate, CATEGORY_NAMES } from '@/lib/blog'
@@ -215,6 +216,9 @@ export default async function TopPage() {
           </div>
         </div>
       </section>
+
+      {/* ===== 年末年始のお知らせ（期間が過ぎると自動で消える） ===== */}
+      <YearEndNotice />
 
       {/* ===== Menu ===== */}
       <section className="py-20 lg:py-28 bg-cream-50" id="menu">
